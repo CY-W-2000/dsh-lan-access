@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "LAN access",
+    "description": "Serve the Web GUI on localhost or the local network (password-protected or explicitly open, with expiry presets), and run a separate chat-only window with its own expiry, selectable workspace, and token-less or token-secured API for other agents."
+  }
+}

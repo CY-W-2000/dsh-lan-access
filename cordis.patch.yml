@@ -1,0 +1,9 @@
+# LAN access bundle patch.
+#
+# The bundle's own patch layer: one Host row named after this package. The row
+# takes no configuration — the gateway's port, password, expiry and on/off
+# switch are user settings persisted by the plugin itself (under $DSH_HOME)
+# and edited from the "LAN access" page of the Web GUI's Settings shell.
+- insert:
+    - id: lan-access
+      name: 'dsh-lan-access'

@@ -1,0 +1,2662 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f6f7f9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16171a" media="(prefers-color-scheme: dark)">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>DSH 对话窗口</title>
+<link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3QgeD0iNCIgeT0iNCIgd2lkdGg9IjU2IiBoZWlnaHQ9IjU2IiByeD0iMTQiIGZpbGw9IiMzZDdiZmYiLz48Y2lyY2xlIGN4PSIyMyIgY3k9IjI3IiByPSI2IiBmaWxsPSJub25lIiBzdHJva2U9IiNlYWYxZmYiIHN0cm9rZS13aWR0aD0iMi42Ii8+PGNpcmNsZSBjeD0iNDMiIGN5PSIyMSIgcj0iMy42IiBmaWxsPSIjZWFmMWZmIi8+PGNpcmNsZSBjeD0iNDUiIGN5PSIzOSIgcj0iNC42IiBmaWxsPSIjZWFmMWZmIi8+PC9zdmc+">
+<style>
+  /* Self-contained neutral palette: this page lives outside the Harness
+     shell, so it cannot use --dsw-* tokens. It mirrors the gateway login
+     page (same bg/card/line/accent/typography) so both feel like one product. */
+  :root {
+    color-scheme: light dark;
+    --bg: #f6f7f9;
+    --card: #ffffff;
+    --text: #1c1d20;
+    --muted: #6b7078;
+    --faint: #8a9099;
+    --line: #e3e5e9;
+    --line-strong: #d3d6dc;
+    --accent: #3d7bff;
+    --accent-hover: #2f68e0;
+    --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
+    --user-bubble: color-mix(in srgb, var(--accent) 13%, #ffffff);
+    --error: #d92d20;
+    --warn: #b54708;
+    --ok: #0b8a4b;
+    --input: #ffffff;
+    --shadow: 0 12px 32px rgba(0, 0, 0, .10);
+    --shadow-soft: 0 2px 10px rgba(0, 0, 0, .04);
+    --radius: 16px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #16171a;
+      --card: #1f2125;
+      --text: #eceef2;
+      --muted: #9aa0aa;
+      --faint: #7c828c;
+      --line: #2e3137;
+      --line-strong: #3a3d44;
+      --accent: #5b8dff;
+      --accent-hover: #467ef2;
+      --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
+      --user-bubble: color-mix(in srgb, var(--accent) 22%, var(--card));
+      --error: #ff6b5e;
+      --warn: #f0b45c;
+      --ok: #3ecf8e;
+      --input: #17181b;
+      --shadow: 0 12px 32px rgba(0, 0, 0, .38);
+      --shadow-soft: 0 2px 10px rgba(0, 0, 0, .22);
+    }
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 14px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    overflow: hidden;
+  }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+  .noscript {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: var(--bg);
+    color: var(--text);
+    text-align: center;
+    font-size: 14px;
+  }
+  /* ── App frame ─────────────────────────────────────────────────────── */
+  .app {
+    height: 100%;
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 16px clamp(12px, 2.4vw, 26px) 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow: hidden;
+  }
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex: 0 0 auto;
+    min-width: 0;
+  }
+  .brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
+  .brand-mark { display: inline-flex; flex: 0 0 auto; }
+  .brand-mark svg { display: block; width: 30px; height: 30px; }
+  .brand-text { min-width: 0; }
+  .brand-title {
+    margin: 0;
+    font-size: 16px;
+    line-height: 1.3;
+    font-weight: 600;
+    letter-spacing: -.01em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .brand-sub {
+    margin: 1px 0 0;
+    font-size: 11.5px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .topbar-right { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 30px;
+    padding: 0 11px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--card);
+    color: var(--muted);
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex: 0 0 auto; }
+  .pill.ok { color: var(--text); }
+  .pill.ok .dot { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 18%, transparent); }
+  .pill.down { color: var(--error); border-color: color-mix(in srgb, var(--error) 28%, var(--line)); }
+  .pill.down .dot { background: var(--error); }
+  .pill.checking .dot { background: var(--warn); animation: pulse-dot 1.3s ease-in-out infinite; }
+  .seg {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px;
+    gap: 2px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: var(--card);
+  }
+  .seg-btn {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+    height: 26px;
+    min-width: 30px;
+    padding: 0 8px;
+    border-radius: 7px;
+    cursor: pointer;
+  }
+  .seg-btn:hover { color: var(--text); }
+  .seg-btn[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+  .seg-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  /* ── Workspace chip ────────────────────────────────────────────────── */
+  .wsbar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    flex: 0 0 auto;
+    min-width: 0;
+    padding: 0 2px;
+  }
+  .ws-label { font-size: 11.5px; color: var(--muted); flex: 0 0 auto; }
+  .ws-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    max-width: 100%;
+    padding: 3px 10px;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--line));
+    background: var(--accent-soft);
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.4;
+  }
+  .ws-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 2px;
+    background: var(--accent);
+    flex: 0 0 auto;
+  }
+  .ws-chip span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ws-note { font-size: 11px; color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  /* ── Buttons ───────────────────────────────────────────────────────── */
+  .btn {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 14px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--card);
+    color: var(--text);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color .15s ease, border-color .15s ease, color .15s ease, opacity .15s ease;
+  }
+  .btn:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--accent) 48%, var(--line));
+    background: color-mix(in srgb, var(--accent) 7%, var(--card));
+    color: var(--accent);
+  }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #ffffff; }
+  .btn.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); color: #ffffff; }
+  .btn.ghost { background: transparent; border-color: transparent; color: var(--muted); }
+  .btn.ghost:hover:not(:disabled) { background: color-mix(in srgb, var(--muted) 10%, transparent); color: var(--text); border-color: transparent; }
+  .btn.danger {
+    color: var(--error);
+    border-color: color-mix(in srgb, var(--error) 32%, var(--line));
+    background: color-mix(in srgb, var(--error) 7%, var(--card));
+  }
+  .btn.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--error) 14%, var(--card)); border-color: var(--error); color: var(--error); }
+  .btn.small { height: 28px; padding: 0 10px; border-radius: 8px; font-size: 12px; font-weight: 500; }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  /* ── Global banner ─────────────────────────────────────────────────── */
+  .banner {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid color-mix(in srgb, var(--error) 32%, transparent);
+    background: color-mix(in srgb, var(--error) 8%, var(--card));
+  }
+  .banner-text { min-width: 0; flex: 1 1 auto; }
+  .banner-title { margin: 0; font-size: 12.5px; line-height: 1.45; font-weight: 600; color: var(--error); overflow-wrap: anywhere; }
+  .banner-detail { margin: 2px 0 0; font-size: 11.5px; line-height: 1.5; color: var(--muted); overflow-wrap: anywhere; }
+  .banner-actions { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+  /* ── Connection-instruction panel ──────────────────────────────────── */
+  .panel {
+    flex: 0 0 auto;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+  .panel-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 12px 9px 10px;
+  }
+  .panel-toggle {
+    appearance: none;
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 6px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+  }
+  .panel-toggle:hover { background: color-mix(in srgb, var(--muted) 8%, transparent); }
+  .panel-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .panel-toggle .chev {
+    display: inline-block;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1;
+    transition: transform .16s ease;
+    flex: 0 0 auto;
+  }
+  .panel-toggle[aria-expanded="true"] .chev { transform: rotate(90deg); }
+  .panel-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .panel-body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 16px 14px;
+    border-top: 1px solid var(--line);
+  }
+  .instruction {
+    margin: 0;
+    padding: 10px 12px;
+    max-height: 132px;
+    overflow: auto;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--bg);
+    color: var(--text);
+    font: 11.5px/1.55 ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .instruction-fallback { color: var(--muted); }
+  .conn-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 8px;
+  }
+  .conn-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 4px 6px 4px 10px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--bg);
+  }
+  .conn-key { flex: 0 0 auto; font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+  .conn-value {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font: 11.5px/1.5 ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    color: var(--text);
+  }
+  .conn-value.token { letter-spacing: .06em; }
+  .panel-hint { margin: 0; font-size: 11.5px; line-height: 1.5; color: var(--muted); overflow-wrap: anywhere; }
+  .panel-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+  /* ── Chat shell ────────────────────────────────────────────────────── */
+  .chat-shell {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(232px, 300px) minmax(0, 1fr);
+    gap: 12px;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    min-width: 0;
+  }
+  /* Sidebar */
+  .sidebar { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+  .side-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 13px 12px 11px 14px;
+    border-bottom: 1px solid var(--line);
+    flex: 0 0 auto;
+  }
+  .side-head-text { min-width: 0; }
+  .side-title { margin: 0; font-size: 13px; font-weight: 600; }
+  .side-note { margin: 1px 0 0; font-size: 11px; color: var(--muted); }
+  .conv-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    overscroll-behavior: contain;
+  }
+  .conv-row { margin: 0; min-width: 0; }
+  .conv-item {
+    appearance: none;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    width: 100%;
+    min-width: 0;
+    padding: 9px 10px;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color .13s ease, border-color .13s ease;
+  }
+  .conv-item:hover { background: color-mix(in srgb, var(--muted) 9%, transparent); }
+  .conv-item.selected {
+    background: var(--accent-soft);
+    border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+  }
+  .conv-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .conv-title {
+    display: block;
+    width: 100%;
+    font-size: 13px;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .conv-item.selected .conv-title { color: var(--accent); }
+  .conv-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    font-size: 11px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .conv-time { overflow: hidden; text-overflow: ellipsis; }
+  .conv-run { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); flex: 0 0 auto; }
+  .run-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    flex: 0 0 auto;
+    animation: pulse-dot 1.3s ease-in-out infinite;
+  }
+  .list-placeholder { margin: 14px 10px; font-size: 12px; color: var(--muted); }
+  .list-empty { margin: 4px 6px; padding: 14px 10px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+  .list-empty .btn { align-self: flex-start; }
+  /* Thread pane */
+  .thread { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+  .thread-head {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 11px 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  .thread-title-wrap { min-width: 0; }
+  .thread-title {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .thread-meta { margin: 2px 0 0; min-height: 15px; font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .running-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: 0 0 auto;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 11.5px;
+  }
+  .transcript {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 16px;
+    background: color-mix(in srgb, var(--bg) 55%, var(--card));
+  }
+  .thread-placeholder { margin: auto; padding: 12px; font-size: 12.5px; color: var(--muted); text-align: center; }
+  .empty-state {
+    margin: auto;
+    max-width: 400px;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    text-align: center;
+  }
+  .empty-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 19px;
+    line-height: 1;
+  }
+  .empty-title { margin: 2px 0 0; font-size: 14px; font-weight: 600; }
+  .empty-body { margin: 0; font-size: 12px; line-height: 1.55; color: var(--muted); overflow-wrap: anywhere; }
+  .empty-state .btn { margin-top: 4px; }
+  /* Messages */
+  .msg {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-width: min(78%, 700px);
+    min-width: 0;
+  }
+  .msg.user { align-self: flex-end; align-items: flex-end; }
+  .msg.assistant { align-self: flex-start; align-items: flex-start; }
+  .msg-meta { display: flex; align-items: center; gap: 7px; padding: 0 3px; font-size: 11px; color: var(--muted); }
+  .msg-role { font-weight: 600; }
+  .msg-time { font-variant-numeric: tabular-nums; }
+  .msg-time[datetime]::before { content: "·"; margin-right: 7px; color: var(--faint); }
+  .bubble {
+    padding: 10px 13px;
+    border: 1px solid transparent;
+    border-radius: 14px;
+    font-size: 13.5px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+  .msg.assistant .bubble {
+    background: var(--card);
+    border-color: var(--line);
+    border-top-left-radius: 5px;
+    box-shadow: var(--shadow-soft);
+  }
+  .msg.user .bubble {
+    background: var(--user-bubble);
+    border-color: color-mix(in srgb, var(--accent) 24%, transparent);
+    border-top-right-radius: 5px;
+  }
+  .msg.pending .bubble { opacity: .72; }
+  .bubble-empty { color: var(--muted); font-style: italic; }
+  .reply-reason { margin: 4px 0 0; font-size: 11px; color: var(--muted); font-style: normal; overflow-wrap: anywhere; }
+  /* Typing indicator */
+  .typing-bubble { display: inline-flex; align-items: center; gap: 9px; color: var(--muted); }
+  .typing-dots { display: inline-flex; align-items: center; gap: 3px; flex: 0 0 auto; }
+  .typing-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--accent);
+    animation: typing-bounce 1.2s ease-in-out infinite;
+  }
+  .typing-dot:nth-child(2) { animation-delay: .16s; }
+  .typing-dot:nth-child(3) { animation-delay: .32s; }
+  .typing-text { font-size: 12px; font-variant-numeric: tabular-nums; }
+  /* Thread-level error strip */
+  .thread-error {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin: 0 12px 4px;
+    padding: 8px 10px;
+    border: 1px solid color-mix(in srgb, var(--error) 32%, transparent);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--error) 8%, var(--card));
+    color: var(--error);
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  .thread-error-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+  /* Composer */
+  .composer {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 12px 12px;
+    border-top: 1px solid var(--line);
+    background: var(--card);
+  }
+  .composer-input {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    max-height: 168px;
+    padding: 11px 12px;
+    resize: none;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--input);
+    color: var(--text);
+    font: inherit;
+    font-size: 13.5px;
+    line-height: 1.5;
+    overflow-y: auto;
+  }
+  .composer-input::placeholder { color: var(--faint); }
+  .composer-input:focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent);
+    outline-offset: 1px;
+    border-color: var(--accent);
+  }
+  .composer-input:disabled { opacity: .6; cursor: not-allowed; }
+  .composer-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .composer-hint { font-size: 11px; color: var(--muted); }
+  .composer-hint.active { color: var(--accent); }
+  .composer-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+  /* ── Toast ─────────────────────────────────────────────────────────── */
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 26px;
+    z-index: 60;
+    transform: translateX(-50%) translateY(10px);
+    max-width: calc(100vw - 32px);
+    padding: 9px 14px;
+    border-radius: 10px;
+    background: var(--text);
+    color: var(--bg);
+    font-size: 12.5px;
+    line-height: 1.4;
+    text-align: center;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, .24);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .18s ease, transform .18s ease;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  /* ── Boot notice (page opened without host-injected bootstrap) ─────── */
+  .boot {
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    padding: 28px 20px;
+  }
+  .boot-brand { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; letter-spacing: .2px; }
+  .boot-brand svg { width: 26px; height: 26px; display: block; }
+  .boot-card {
+    width: 100%;
+    max-width: 430px;
+    padding: 26px 24px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--card);
+    box-shadow: var(--shadow);
+    text-align: center;
+  }
+  .boot-card .seg { margin: 18px auto 0; }
+  .boot-title { margin: 0 0 8px; font-size: 18px; line-height: 1.35; font-weight: 600; }
+  .boot-lead { margin: 0 0 10px; font-size: 13px; line-height: 1.6; color: var(--muted); }
+  .boot-note { margin: 0; font-size: 12px; line-height: 1.55; color: var(--faint); }
+  /* ── Animations ────────────────────────────────────────────────────── */
+  @keyframes pulse-dot {
+    0%, 100% { opacity: 1; }
+    50% { opacity: .35; }
+  }
+  @keyframes typing-bounce {
+    0%, 60%, 100% { transform: translateY(0); opacity: .45; }
+    30% { transform: translateY(-3px); opacity: 1; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: .001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: .001ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+  /* ── Responsive ────────────────────────────────────────────────────── */
+  @media (max-height: 700px) and (min-width: 901px) {
+    body { overflow: auto; }
+    .app { height: auto; min-height: 100%; overflow: visible; }
+    .chat-shell { min-height: 420px; }
+  }
+  @media (max-width: 900px) {
+    html, body { height: auto; min-height: 100%; }
+    body { overflow: auto; }
+    .app { height: auto; min-height: 100dvh; overflow: visible; }
+    .chat-shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; flex: 0 0 auto; }
+    .sidebar { max-height: none; }
+    .conv-list {
+      flex-direction: row;
+      overflow-x: auto;
+      overflow-y: hidden;
+      padding: 8px;
+      gap: 8px;
+    }
+    .conv-row { flex: 0 0 auto; width: 216px; }
+    .conv-item { height: 100%; }
+    .thread { height: min(640px, calc(100dvh - 160px)); min-height: 420px; }
+  }
+  @media (max-width: 560px) {
+    .app { padding: 10px 10px 12px; gap: 10px; }
+    .brand-sub { display: none; }
+    .topbar { flex-wrap: wrap; gap: 8px; }
+    .topbar-right { width: 100%; justify-content: space-between; }
+    .brand-title { font-size: 15px; }
+    .panel-head { flex-wrap: wrap; }
+    .panel-head > .btn.primary { flex: 1 1 100%; }
+    .conn-grid { grid-template-columns: minmax(0, 1fr); }
+    .msg { max-width: 88%; }
+    .thread { height: auto; min-height: 0; }
+    .transcript { min-height: 260px; max-height: 52dvh; padding: 12px; }
+    .composer-hint { flex: 1 1 100%; order: 2; }
+    .composer-actions { margin-left: auto; }
+    .boot-card { padding: 22px 18px; }
+  }
+</style>
+<script>window.__DSH_CHAT_BOOT__ = __DSH_CHAT_BOOT_JSON__;</script>
+</head>
+<body>
+<noscript>
+  <div class="noscript">此页面需要启用 JavaScript。<br>This page requires JavaScript.</div>
+</noscript>
+
+<div class="app" id="app">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><rect x="4" y="4" width="56" height="56" rx="14" fill="#3d7bff"/><circle cx="23" cy="27" r="6" fill="none" stroke="#eaf1ff" stroke-width="2.6"/><circle cx="43" cy="21" r="3.6" fill="#eaf1ff"/><circle cx="45" cy="39" r="4.6" fill="#eaf1ff" opacity=".92"/><path d="M28.4 24.2 39.4 21.8M28.3 30.4 40.4 37.4" stroke="#cfe0ff" stroke-width="2.4" stroke-linecap="round"/><rect x="33.5" y="43" width="18" height="13" rx="3.4" fill="#0d2a66" stroke="#eaf1ff" stroke-width="2"/><path d="M37.6 43v-2.6a4.9 4.9 0 0 1 9.8 0V43" fill="none" stroke="#eaf1ff" stroke-width="2" stroke-linecap="round"/></svg></span>
+      <div class="brand-text">
+        <h1 class="brand-title" id="appTitle" data-i18n="title">DSH 对话窗口</h1>
+        <p class="brand-sub" data-i18n="subtitle">DeepSeek Harness · 局域网对话</p>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <span class="pill checking" id="statusPill" role="status" aria-live="polite">
+        <span class="dot" aria-hidden="true"></span>
+        <span id="statusText" data-i18n="statusChecking">连接中…</span>
+      </span>
+      <div class="seg" id="langSeg" role="group" data-i18n-aria-label="langGroup" aria-label="语言">
+        <button type="button" class="seg-btn" data-lang="zh" aria-pressed="true">中</button>
+        <button type="button" class="seg-btn" data-lang="en" aria-pressed="false">EN</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="wsbar" role="group" data-i18n-aria-label="workspaceLabel" aria-label="工作区">
+    <span class="ws-label" data-i18n="workspaceLabel">工作区</span>
+    <span class="ws-chip" id="wsChip">
+      <span class="ws-dot" aria-hidden="true"></span>
+      <span id="wsName" data-i18n="workspaceFallback">默认工作区</span>
+    </span>
+    <span class="ws-note" data-i18n="workspaceNote">只在此工作区新建对话</span>
+  </div>
+
+  <div class="banner" id="globalBanner" role="alert" hidden>
+    <div class="banner-text">
+      <p class="banner-title" id="bannerTitle"></p>
+      <p class="banner-detail" id="bannerDetail" hidden></p>
+    </div>
+    <div class="banner-actions">
+      <button type="button" class="btn small" id="bannerRetry" hidden>重试</button>
+      <button type="button" class="btn small ghost" id="bannerDismiss" data-i18n="dismiss">关闭</button>
+    </div>
+  </div>
+
+  <section class="panel" aria-labelledby="connectHeading">
+    <div class="panel-head">
+      <button type="button" class="panel-toggle" id="connectToggle" aria-expanded="true" aria-controls="connectBody">
+        <span class="chev" aria-hidden="true">▸</span>
+        <span class="panel-title" id="connectHeading" data-i18n="connectTitle">给其他 agent 的连接指示</span>
+      </button>
+      <button type="button" class="btn primary" id="copyInstruction" data-i18n="connectCopy">复制连接指示</button>
+    </div>
+    <div class="panel-body" id="connectBody">
+      <pre class="instruction" id="instructionText"></pre>
+      <div class="conn-grid">
+        <div class="conn-item">
+          <span class="conn-key" data-i18n="connectEndpoint">接口地址</span>
+          <code class="conn-value" id="endpointText"></code>
+          <button type="button" class="btn small" id="copyEndpoint" data-i18n="connectCopyEndpoint">复制接口</button>
+        </div>
+        <div class="conn-item" id="tokenItem">
+          <span class="conn-key" data-i18n="connectToken">访问令牌</span>
+          <code class="conn-value token" id="tokenText"></code>
+          <button type="button" class="btn small" id="toggleToken" aria-pressed="false">显示</button>
+          <button type="button" class="btn small" id="copyToken" data-i18n="connectCopyToken">复制令牌</button>
+        </div>
+      </div>
+      <p class="panel-hint" id="connectHint"></p>
+      <div class="panel-actions">
+        <button type="button" class="btn" id="copyPair" data-i18n="connectCopyPair">复制接口与令牌</button>
+      </div>
+    </div>
+  </section>
+
+  <main class="chat-shell">
+    <aside class="sidebar card" aria-labelledby="convHeading">
+      <div class="side-head">
+        <div class="side-head-text">
+          <h2 class="side-title" id="convHeading" data-i18n="conversationsTitle">最近的对话</h2>
+          <p class="side-note" data-i18n="conversationsNote">通过此接口创建的对话</p>
+        </div>
+        <button type="button" class="btn primary" id="newConversation" data-i18n="newConversation">新对话</button>
+      </div>
+      <div class="conv-list" id="convList" role="list" data-i18n-aria-label="convListAria" aria-label="对话列表"></div>
+    </aside>
+
+    <section class="thread card" aria-labelledby="threadTitle">
+      <div class="thread-head">
+        <div class="thread-title-wrap">
+          <h2 class="thread-title" id="threadTitle"></h2>
+          <p class="thread-meta" id="threadMeta"></p>
+        </div>
+        <span class="running-pill" id="runningPill" hidden>
+          <span class="run-dot" aria-hidden="true"></span>
+          <span id="runningText" data-i18n="running">回复中</span>
+        </span>
+      </div>
+      <div class="transcript" id="transcript" role="log" aria-live="polite" data-i18n-aria-label="transcriptAria" aria-label="对话记录"></div>
+      <div class="thread-error" id="threadError" role="alert" hidden>
+        <span class="thread-error-text" id="threadErrorText"></span>
+        <button type="button" class="btn small" id="threadErrorRetry" hidden>重试</button>
+      </div>
+      <div class="composer">
+        <label class="sr-only" for="composerInput" id="composerLabel" data-i18n="composerLabel">消息内容</label>
+        <textarea id="composerInput" class="composer-input" rows="1" autocomplete="off" placeholder="输入消息…" data-i18n-placeholder="composerPlaceholder"></textarea>
+        <div class="composer-foot">
+          <span class="composer-hint" id="composerHint" data-i18n="composerHint">Enter 发送 · Shift+Enter 换行</span>
+          <div class="composer-actions">
+            <button type="button" class="btn danger" id="stopBtn" hidden>停止</button>
+            <button type="button" class="btn primary" id="sendBtn" data-i18n="send" disabled>发送</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="boot" id="bootView" hidden>
+  <div class="boot-brand">
+    <span aria-hidden="true"><svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><rect x="4" y="4" width="56" height="56" rx="14" fill="#3d7bff"/><circle cx="23" cy="27" r="6" fill="none" stroke="#eaf1ff" stroke-width="2.6"/><circle cx="43" cy="21" r="3.6" fill="#eaf1ff"/><circle cx="45" cy="39" r="4.6" fill="#eaf1ff" opacity=".92"/><path d="M28.4 24.2 39.4 21.8M28.3 30.4 40.4 37.4" stroke="#cfe0ff" stroke-width="2.4" stroke-linecap="round"/><rect x="33.5" y="43" width="18" height="13" rx="3.4" fill="#0d2a66" stroke="#eaf1ff" stroke-width="2"/><path d="M37.6 43v-2.6a4.9 4.9 0 0 1 9.8 0V43" fill="none" stroke="#eaf1ff" stroke-width="2" stroke-linecap="round"/></svg></span>
+    <span>DeepSeek Harness</span>
+  </div>
+  <main class="boot-card">
+    <h1 class="boot-title" data-i18n="bootTitle">请在主机设置页打开对话窗口链接</h1>
+    <p class="boot-lead" data-i18n="bootLead">本页是 DeepSeek Harness 的独立对话窗口，需要由主机生成带访问令牌的链接才能使用。直接打开这个页面不会连接主机。</p>
+    <p class="boot-note" data-i18n="bootNote">在主机上打开：设置 → 局域网访问 → 仅对话窗口，复制「打开对话窗口」链接后再访问。</p>
+    <div class="seg" role="group" data-i18n-aria-label="langGroup" aria-label="语言">
+      <button type="button" class="seg-btn" data-lang="zh" aria-pressed="true">中</button>
+      <button type="button" class="seg-btn" data-lang="en" aria-pressed="false">EN</button>
+    </div>
+  </main>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ──────────────────────────────────────────────────────────────────────
+   * DSH chat-only window.
+   *
+   * Standalone page served by the dsh-lan-access Host plugin on its separate
+   * chat listener. The Host injects the bootstrap object into the placeholder
+   * in <head>; this script only talks to the same-origin HTTP API with a
+   * Bearer token. Everything is self-contained: no framework, no build step,
+   * no external assets, and no Harness design tokens (this page lives outside
+   * the Harness shell). Dynamic data is only ever written with textContent /
+   * DOM APIs, never treated as markup. Inner HTML is never assigned.
+   * ────────────────────────────────────────────────────────────────────── */
+
+  // ── Constants ───────────────────────────────────────────────────────────
+
+  var LANG_KEY = 'dsh-chat-lang';
+  var TOAST_MS = 2200;
+  var REQUEST_TIMEOUT_MS = 15000;
+  var CREATE_TIMEOUT_MS = 30000;
+  var CANCEL_TIMEOUT_MS = 15000;
+  var HEALTH_TIMEOUT_MS = 8000;
+  var MESSAGE_GRACE_MS = 15000;
+  var MESSAGE_FALLBACK_TIMEOUT_MS = 900000;
+  var HEALTH_POLL_MS = 20000;
+  var LIST_POLL_MS = 7000;
+  var TICK_MS = 1000;
+  var COMPOSER_MAX_HEIGHT = 168;
+  var MASK = '••••••••••••••••';
+
+  // ── Copy (zh + en dictionaries must carry exactly the same keys) ────────
+
+  var STRINGS = {
+    zh: {
+      docTitle: 'DSH 对话窗口',
+      title: 'DSH 对话窗口',
+      subtitle: 'DeepSeek Harness · 局域网对话',
+      statusChecking: '连接中…',
+      statusOnline: '主机在线',
+      statusOffline: '主机离线',
+      statusCheckingTitle: '正在检查主机状态',
+      statusOfflineTitle: '无法连接到主机',
+      statusOkTitle: '服务正常',
+      workspaceLabel: '工作区',
+      workspaceFallback: '默认工作区',
+      workspaceNote: '只在此工作区新建对话',
+      connectTitle: '给其他 agent 的连接指示',
+      connectCopy: '复制连接指示',
+      connectEndpoint: '接口地址',
+      connectToken: '访问令牌',
+      connectShow: '显示',
+      connectHide: '隐藏',
+      connectCopyEndpoint: '复制接口',
+      connectCopyToken: '复制令牌',
+      connectCopyPair: '复制接口与令牌',
+      connectHint: '把这段指示发给另一个 AI agent，它就能通过上面的 HTTP 接口在此工作区新建对话、收发消息。',
+  connectHintNoToken: '该对话端口未启用 Token：任何能访问此地址的人都可以直接对话。请仅在可信网络使用；把这段指示发给另一个 AI agent 即可接入。',
+      connectMissing: '主机没有提供现成的指示文本；下面生成的说明同样可用。',
+      conversationsTitle: '最近的对话',
+      conversationsNote: '通过此接口创建的对话',
+      newConversation: '新对话',
+      newConversationBusy: '新建中…',
+      loadingConversations: '正在加载对话…',
+      loadingThread: '正在加载对话内容…',
+      loadFailed: '加载失败',
+      retry: '重试',
+      dismiss: '关闭',
+      convEmptyTitle: '还没有对话',
+      convEmptyBody: '点击「新对话」开始。',
+      untitledConversation: '未命名对话',
+      msgCount: '{n} 条消息',
+      msgCountOne: '1 条消息',
+      createdAt: '创建于 {time}',
+      running: '回复中',
+      threadEmptyTitle: '选择或新建一个对话',
+      threadEmptyBody: '左侧是与其他 agent 共享的对话列表。你可以直接在这里聊天，也可以把上面的连接指示交给其他 agent。',
+      startConversation: '开始新对话',
+      noMessages: '还没有消息，先发第一条吧。',
+      roleUser: '你',
+      roleAssistant: 'DSH',
+      emptyMessage: '（无内容）',
+      emptyReply: '（本轮没有文本回复）',
+      reasonTimeout: '本轮仍在生成，可稍后刷新查看。',
+      reasonInputRequired: '主机端需要工具审批或回答，请在主机界面处理后刷新。',
+      reasonCancelled: '本轮已取消。',
+      reasonUnknown: '结束原因：{reason}',
+      pendingInputNote: '主机端等待处理',
+      composerLabel: '消息内容',
+      composerPlaceholder: '输入消息…',
+      composerHint: 'Enter 发送 · Shift+Enter 换行',
+      composerHintSending: '正在等待回复… {seconds}s · 可点击停止',
+      composerHintStopping: '正在停止…',
+      composerHintRunning: '此对话正在回复中…',
+      send: '发送',
+      stop: '停止',
+      stoppingBtn: '停止中…',
+      typingLabel: '正在思考… {seconds}s',
+      typingRemote: '正在等待此对话的回复…',
+      errNetwork: '无法连接主机，请检查网络与主机状态。',
+      errTimeout: '请求超时，请稍后重试。',
+      errHttp: '请求失败（HTTP {status}）',
+      errBadResponse: '主机返回了无法解析的响应。',
+      errCancelled: '请求已取消。',
+      errUnexpected: '发生未知错误。',
+      authTitle: '访问令牌无效或已过期',
+      authBody: '请在主机「设置 → 局域网访问 → 仅对话窗口」中重新打开对话窗口链接。',
+      authListEmpty: '访问令牌无效，无法读取对话。',
+      errorTitle: '出错了',
+      sendFailed: '发送失败：{message}',
+      messageMaybeSent: '消息可能已经发出，请先确认上方对话内容再决定是否重试。',
+      loadThreadFailed: '读取对话失败：{message}',
+      loadListFailed: '读取对话列表失败：{message}',
+      createFailed: '新建对话失败：{message}',
+      toastCopied: '已复制',
+      toastCopyFailed: '复制失败，请手动选择复制',
+      toastStopped: '已请求停止回复',
+      toastNoRunning: '当前没有正在进行的回复',
+      toastStopFailed: '停止失败：{message}',
+      bootTitle: '请在主机设置页打开对话窗口链接',
+      bootLead: '本页是 DeepSeek Harness 的独立对话窗口，需要由主机生成带访问令牌的链接才能使用。直接打开这个页面不会连接主机。',
+      bootNote: '在主机上打开：设置 → 局域网访问 → 仅对话窗口，复制「打开对话窗口」链接后再访问。',
+      langGroup: '语言',
+      transcriptAria: '对话记录',
+      convListAria: '对话列表'
+    },
+    en: {
+      docTitle: 'DSH chat window',
+      title: 'DSH chat window',
+      subtitle: 'DeepSeek Harness · LAN chat',
+      statusChecking: 'Connecting…',
+      statusOnline: 'Host online',
+      statusOffline: 'Host offline',
+      statusCheckingTitle: 'Checking host status',
+      statusOfflineTitle: 'Cannot reach the host',
+      statusOkTitle: 'Service reachable',
+      workspaceLabel: 'Workspace',
+      workspaceFallback: 'Default workspace',
+      workspaceNote: 'New conversations are created here only',
+      connectTitle: 'Connection instructions for other agents',
+      connectCopy: 'Copy instructions',
+      connectEndpoint: 'Endpoint',
+      connectToken: 'Access token',
+      connectShow: 'Show',
+      connectHide: 'Hide',
+      connectCopyEndpoint: 'Copy endpoint',
+      connectCopyToken: 'Copy token',
+      connectCopyPair: 'Copy endpoint & token',
+      connectHint: 'Paste this into another AI agent so it can create conversations and exchange messages in this workspace through the HTTP API.',
+  connectHintNoToken: 'Token mode is disabled on this chat port: anyone who can reach the address can talk. Use trusted networks only. Paste this into another AI agent to connect.',
+      connectMissing: 'The host did not provide ready-made instructions; the generated text below works just as well.',
+      conversationsTitle: 'Recent conversations',
+      conversationsNote: 'Created through this API',
+      newConversation: 'New chat',
+      newConversationBusy: 'Creating…',
+      loadingConversations: 'Loading conversations…',
+      loadingThread: 'Loading conversation…',
+      loadFailed: 'Load failed',
+      retry: 'Retry',
+      dismiss: 'Dismiss',
+      convEmptyTitle: 'No conversations yet',
+      convEmptyBody: 'Choose "New chat" to start.',
+      untitledConversation: 'Untitled conversation',
+      msgCount: '{n} messages',
+      msgCountOne: '1 message',
+      createdAt: 'Created {time}',
+      running: 'Replying',
+      threadEmptyTitle: 'Select or start a conversation',
+      threadEmptyBody: 'The list on the left is shared with other agents. Chat here directly, or hand the connection instructions above to another agent.',
+      startConversation: 'Start a new chat',
+      noMessages: 'No messages yet. Say something to begin.',
+      roleUser: 'You',
+      roleAssistant: 'DSH',
+      emptyMessage: '(empty)',
+      emptyReply: '(no text reply this turn)',
+      reasonTimeout: 'This turn is still generating; refresh later to see the rest.',
+      reasonInputRequired: 'The host needs a tool approval or an answer; resolve it in the host UI, then refresh.',
+      reasonCancelled: 'This turn was cancelled.',
+      reasonUnknown: 'Finished with: {reason}',
+      pendingInputNote: 'waiting for host input',
+      composerLabel: 'Message text',
+      composerPlaceholder: 'Type a message…',
+      composerHint: 'Enter to send · Shift+Enter for a new line',
+      composerHintSending: 'Waiting for a reply… {seconds}s · click stop to cancel',
+      composerHintStopping: 'Stopping…',
+      composerHintRunning: 'This conversation is replying…',
+      send: 'Send',
+      stop: 'Stop',
+      stoppingBtn: 'Stopping…',
+      typingLabel: 'Thinking… {seconds}s',
+      typingRemote: 'Waiting for this conversation to reply…',
+      errNetwork: 'Cannot reach the host. Check the network and that the host is running.',
+      errTimeout: 'The request timed out. Try again.',
+      errHttp: 'Request failed (HTTP {status})',
+      errBadResponse: 'The host returned a response that could not be parsed.',
+      errCancelled: 'The request was cancelled.',
+      errUnexpected: 'Something went wrong.',
+      authTitle: 'Access token is invalid or expired',
+      authBody: 'Open the chat window link again from the host: Settings → LAN access → Chat-only window.',
+      authListEmpty: 'Invalid access token; conversations cannot be loaded.',
+      errorTitle: 'Something went wrong',
+      sendFailed: 'Send failed: {message}',
+      messageMaybeSent: 'The message may have been sent. Check the conversation above before retrying.',
+      loadThreadFailed: 'Could not load the conversation: {message}',
+      loadListFailed: 'Could not load conversations: {message}',
+      createFailed: 'Could not create a conversation: {message}',
+      toastCopied: 'Copied',
+      toastCopyFailed: 'Copy failed; select and copy manually',
+      toastStopped: 'Stop requested',
+      toastNoRunning: 'There is no running reply',
+      toastStopFailed: 'Could not stop: {message}',
+      bootTitle: 'Open the chat window link from the host settings page',
+      bootLead: 'This is the standalone DeepSeek Harness chat window. It needs a link generated by the host that carries an access token; opening the page directly will not connect.',
+      bootNote: 'On the host, open Settings → LAN access → Chat-only window and copy the "Open chat window" link.',
+      langGroup: 'Language',
+      transcriptAria: 'Conversation transcript',
+      convListAria: 'Conversation list'
+    }
+  };
+
+  // ── Small helpers ───────────────────────────────────────────────────────
+
+  function t(key, params) {
+    var dict = STRINGS[state.lang] || STRINGS.zh;
+    var text = dict[key];
+    if (typeof text !== 'string') text = STRINGS.en[key];
+    if (typeof text !== 'string') return key;
+    if (!params) return text;
+    return text.replace(/\{([a-zA-Z0-9_]+)\}/g, function (match, name) {
+      return params[name] === undefined || params[name] === null ? match : String(params[name]);
+    });
+  }
+
+  function $id(id) {
+    return document.getElementById(id);
+  }
+
+  function el(tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function clearNode(node) {
+    if (node) node.textContent = '';
+  }
+
+  function toEpochMs(value) {
+    if (typeof value === 'number' && isFinite(value) && value > 0) {
+      return value < 1000000000000 ? Math.round(value * 1000) : Math.round(value);
+    }
+    if (typeof value === 'string' && value.length > 0) {
+      var parsed = Date.parse(value);
+      if (!isNaN(parsed)) return parsed;
+    }
+    return null;
+  }
+
+  function isSameDay(a, b) {
+    return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+  }
+
+  function formatTime(ms) {
+    if (ms === null || ms === undefined) return '';
+    var date = new Date(ms);
+    if (isNaN(date.getTime())) return '';
+    var now = new Date();
+    var options = isSameDay(date, now)
+      ? { hour: '2-digit', minute: '2-digit', hour12: false }
+      : { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false };
+    try {
+      return new Intl.DateTimeFormat(state.lang === 'zh' ? 'zh-CN' : 'en', options).format(date);
+    } catch (error) {
+      try { return date.toLocaleString(); } catch (ignored) { return ''; }
+    }
+  }
+
+  function normalizeWorkspace(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    var id = typeof raw.id === 'string' ? raw.id : '';
+    var title = typeof raw.title === 'string' ? raw.title : '';
+    var path = typeof raw.path === 'string' ? raw.path : '';
+    if (!id && !title && !path) return null;
+    return { id: id, title: title, path: path };
+  }
+
+  function normalizeConversation(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    var id = typeof raw.id === 'string' ? raw.id : '';
+    if (!id) return null;
+    var createdAt = toEpochMs(raw.createdAt);
+    var lastActiveAt = toEpochMs(raw.lastActiveAt);
+    var count = typeof raw.messageCount === 'number' && isFinite(raw.messageCount) && raw.messageCount > 0
+      ? Math.floor(raw.messageCount)
+      : 0;
+    return {
+      id: id,
+      title: typeof raw.title === 'string' ? raw.title : '',
+      createdAt: createdAt,
+      lastActiveAt: lastActiveAt !== null ? lastActiveAt : createdAt,
+      messageCount: count,
+      running: raw.running === true,
+      workspace: normalizeWorkspace(raw.workspace)
+    };
+  }
+
+  function mergeConversation(previous, next) {
+    if (!previous) return next;
+    return {
+      id: next.id || previous.id,
+      title: next.title || previous.title,
+      createdAt: next.createdAt !== null ? next.createdAt : previous.createdAt,
+      lastActiveAt: next.lastActiveAt !== null ? next.lastActiveAt : previous.lastActiveAt,
+      messageCount: Math.max(next.messageCount || 0, previous.messageCount || 0),
+      running: typeof next.running === 'boolean' ? next.running : previous.running,
+      workspace: next.workspace || previous.workspace
+    };
+  }
+
+  function normalizeMessage(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    if (raw.role !== 'user' && raw.role !== 'assistant') return null;
+    return {
+      role: raw.role,
+      text: typeof raw.text === 'string' ? raw.text : '',
+      at: toEpochMs(raw.at),
+      reason: typeof raw.reason === 'string' ? raw.reason : ''
+    };
+  }
+
+  function normalizeReply(raw) {
+    // The documented contract is reply:{text,reason}; the current Host returns
+    // the reply text as a string plus top-level reason/running. Accept both.
+    if (typeof raw === 'string') return { text: raw, reason: '' };
+    if (!raw || typeof raw !== 'object') return { text: '', reason: '' };
+    return {
+      text: typeof raw.text === 'string' ? raw.text : '',
+      reason: typeof raw.reason === 'string' ? raw.reason : ''
+    };
+  }
+
+  function reasonNote(reason) {
+    if (!reason) return '';
+    if (reason === 'idle') return '';
+    if (reason === 'timeout') return t('reasonTimeout');
+    if (reason === 'input-required') return t('reasonInputRequired');
+    if (reason === 'cancelled' || reason === 'aborted') return t('reasonCancelled');
+    return t('reasonUnknown', { reason: reason });
+  }
+
+  function sortConversations(list) {
+    list.sort(function (a, b) {
+      var av = a.lastActiveAt || a.createdAt || 0;
+      var bv = b.lastActiveAt || b.createdAt || 0;
+      if (av !== bv) return bv - av;
+      if (a.id === b.id) return 0;
+      return a.id < b.id ? 1 : -1;
+    });
+  }
+
+  function findConversation(id) {
+    for (var i = 0; i < state.conversations.length; i++) {
+      if (state.conversations[i].id === id) return state.conversations[i];
+    }
+    return null;
+  }
+
+  function upsertConversation(conversation) {
+    if (!conversation) return;
+    var replaced = false;
+    for (var i = 0; i < state.conversations.length; i++) {
+      if (state.conversations[i].id === conversation.id) {
+        state.conversations[i] = mergeConversation(state.conversations[i], conversation);
+        replaced = true;
+        break;
+      }
+    }
+    if (!replaced) state.conversations.push(conversation);
+    sortConversations(state.conversations);
+  }
+
+  function elapsedSeconds() {
+    if (!state.sendStartedAt) return 0;
+    return Math.max(0, Math.floor((Date.now() - state.sendStartedAt) / 1000));
+  }
+
+  function maskToken() {
+    return MASK;
+  }
+
+  // ── API error + request layer ───────────────────────────────────────────
+
+  function ApiError(kind, message, extra) {
+    var error = Error.call(this, message);
+    this.message = message || error.message || 'error';
+    this.name = 'ApiError';
+    this.kind = kind || 'unknown';
+    this.status = extra && typeof extra.status === 'number' ? extra.status : 0;
+    this.code = extra && typeof extra.code === 'string' ? extra.code : '';
+    this.handled = !!(extra && extra.handled === true);
+    if (Error.captureStackTrace) Error.captureStackTrace(this, ApiError);
+  }
+  ApiError.prototype = Object.create(Error.prototype);
+  ApiError.prototype.constructor = ApiError;
+
+  async function request(method, path, options) {
+    var opts = options || {};
+    var timeoutMs = typeof opts.timeoutMs === 'number' ? opts.timeoutMs : REQUEST_TIMEOUT_MS;
+    var controller = new AbortController();
+    var timedOut = false;
+    var timer = null;
+    var onExternalAbort = null;
+    if (opts.signal) {
+      if (opts.signal.aborted) {
+        controller.abort();
+      } else {
+        onExternalAbort = function () { try { controller.abort(); } catch (ignored) {} };
+        try { opts.signal.addEventListener('abort', onExternalAbort); } catch (ignored) {}
+      }
+    }
+    if (timeoutMs > 0) {
+      timer = setTimeout(function () {
+        timedOut = true;
+        try { controller.abort(); } catch (ignored) {}
+      }, timeoutMs);
+    }
+    function cleanup() {
+      if (timer !== null) { clearTimeout(timer); timer = null; }
+      if (onExternalAbort !== null && opts.signal) {
+        try { opts.signal.removeEventListener('abort', onExternalAbort); } catch (ignored) {}
+        onExternalAbort = null;
+      }
+    }
+    var headers = { 'Accept': 'application/json', 'Content-Type': 'application/json' };
+    if (opts.auth !== false) headers['Authorization'] = 'Bearer ' + state.token;
+    var fetchOptions = {
+      method: method,
+      headers: headers,
+      cache: 'no-store',
+      credentials: 'same-origin',
+      signal: controller.signal
+    };
+    if (opts.body !== undefined) fetchOptions.body = JSON.stringify(opts.body);
+    var response;
+    var text;
+    try {
+      response = await fetch(state.apiOrigin + path, fetchOptions);
+      text = await response.text();
+    } catch (error) {
+      cleanup();
+      if (timedOut) throw new ApiError('timeout', t('errTimeout'));
+      if (error && error.name === 'AbortError') throw new ApiError('aborted', t('errCancelled'));
+      throw new ApiError('network', t('errNetwork'));
+    }
+    cleanup();
+    var data = null;
+    if (text) {
+      try { data = JSON.parse(text); } catch (ignored) { data = null; }
+    }
+    if (!response.ok) {
+      var apiError = data && typeof data === 'object' && data.error && typeof data.error === 'object' ? data.error : null;
+      var message = apiError && typeof apiError.message === 'string' && apiError.message.length > 0
+        ? apiError.message
+        : t('errHttp', { status: response.status });
+      var code = apiError && typeof apiError.code === 'string' ? apiError.code : '';
+      if (response.status === 401 && opts.auth !== false) {
+        markAuthInvalid(message);
+        throw new ApiError('http', t('authTitle'), { status: 401, code: code || 'unauthorized', handled: true });
+      }
+      throw new ApiError('http', message, { status: response.status, code: code });
+    }
+    if (data === null || typeof data !== 'object') throw new ApiError('parse', t('errBadResponse'));
+    if (data.ok === false) {
+      var inner = data.error && typeof data.error === 'object' ? data.error : null;
+      var innerMessage = inner && typeof inner.message === 'string' && inner.message.length > 0
+        ? inner.message
+        : t('errUnexpected');
+      throw new ApiError('http', innerMessage, {
+        status: response.status,
+        code: inner && typeof inner.code === 'string' ? inner.code : ''
+      });
+    }
+    if (opts.auth !== false) noteAuthRestored();
+    return data;
+  }
+
+  // ── State ───────────────────────────────────────────────────────────────
+
+  var state = {
+    lang: 'zh',
+    started: false,
+    boot: null,
+    apiOrigin: '',
+    token: '',
+    workspace: null,
+    messageTimeoutMs: 0,
+    endpoints: [],
+    health: 'checking',
+    healthBusy: false,
+    serverInfo: '',
+    authInvalid: false,
+    banner: null,
+    threadError: null,
+    listLoaded: false,
+    listError: null,
+    loadingList: false,
+    conversations: [],
+    selectedId: null,
+    thread: null,
+    loadingThread: false,
+    openSeq: 0,
+    sending: false,
+    sendAbort: null,
+    sendStartedAt: 0,
+    pending: null,
+    stopRequested: false,
+    stopping: false,
+    stopConversationId: null,
+    creatingNew: false,
+    tokenRevealed: false,
+    connectOpen: true,
+    toastTimer: null,
+    healthTimer: null,
+    listTimer: null,
+    tickTimer: null
+  };
+
+  var dom = {};
+
+  // ── Boot contract ───────────────────────────────────────────────────────
+
+  function readBoot() {
+    var raw;
+    try { raw = window.__DSH_CHAT_BOOT__; } catch (error) { raw = undefined; }
+    if (typeof raw === 'string') {
+      try { raw = JSON.parse(raw); } catch (error) { raw = null; }
+    }
+    if (!raw || typeof raw !== 'object') return null;
+    var token = typeof raw.token === 'string' ? raw.token.trim() : '';
+    if (!token || !/^[^\s\u0000-\u001f\u007f]+$/.test(token)) return null;
+    var messageTimeoutMs = typeof raw.messageTimeoutMs === 'number' && isFinite(raw.messageTimeoutMs) && raw.messageTimeoutMs > 0
+      ? Math.round(raw.messageTimeoutMs)
+      : 0;
+    return {
+      token: token,
+      base: typeof raw.base === 'string' ? raw.base : '',
+      workspace: normalizeWorkspace(raw.workspace),
+      instruction: typeof raw.instruction === 'string' ? raw.instruction : '',
+      messageTimeoutMs: messageTimeoutMs
+    };
+  }
+
+  function computeApiOrigin() {
+    var origin = '';
+    try {
+      if (location.origin && location.origin !== 'null') origin = location.origin;
+    } catch (error) { origin = ''; }
+    if (origin) return origin;
+    if (state.boot && state.boot.base) {
+      try {
+        var parsed = new URL(state.boot.base, location.href);
+        if (parsed.protocol === 'http:' || parsed.protocol === 'https:') return parsed.origin;
+      } catch (ignored) {}
+    }
+    return '';
+  }
+
+  function pageOrigin() {
+    try {
+      if (location.origin && location.origin !== 'null') return location.origin;
+    } catch (ignored) {}
+    return '';
+  }
+
+  function endpointValue() {
+    var raw = state.boot && state.boot.base ? state.boot.base : '';
+    if (raw) {
+      try {
+        var parsed = new URL(raw, location.href);
+        if (parsed.protocol === 'http:' || parsed.protocol === 'https:') return parsed.origin;
+      } catch (ignored) {}
+      return raw.replace(/\/+$/, '');
+    }
+    return pageOrigin();
+  }
+
+  function apiEndpointList() {
+    if (state.endpoints && state.endpoints.length > 0) return state.endpoints;
+    return [
+      'GET  /api/health',
+      'GET  /api/info',
+      'POST /api/conversations',
+      'GET  /api/conversations',
+      'GET  /api/conversations/:id',
+      'POST /api/conversations/:id/messages',
+      'POST /api/conversations/:id/cancel'
+    ];
+  }
+
+  function fallbackInstruction() {
+    var endpoint = endpointValue() || '(page origin)';
+    var lines = [
+      'DeepSeek Harness chat-only API',
+      '',
+      'Endpoint: ' + endpoint,
+      'Authorization: Bearer ' + state.token,
+      'Content-Type: application/json',
+      '',
+      'Endpoints (all except /api/health require the Bearer token):'
+    ];
+    var endpoints = apiEndpointList();
+    for (var i = 0; i < endpoints.length; i++) lines.push('- ' + endpoints[i]);
+    lines.push('');
+    lines.push('Create a conversation with POST /api/conversations (body {}), then POST');
+    lines.push('/api/conversations/<id>/messages with {"message":"..."} to send a message.');
+    lines.push('New conversations are created in the host default workspace.');
+    return lines.join('\n');
+  }
+
+  function instructionValue() {
+    var given = state.boot && typeof state.boot.instruction === 'string' ? state.boot.instruction.trim() : '';
+    return given.length > 0 ? given : fallbackInstruction();
+  }
+
+  // ── Language ────────────────────────────────────────────────────────────
+
+  function detectLang() {
+    try {
+      var saved = localStorage.getItem(LANG_KEY);
+      if (saved === 'zh' || saved === 'en') return saved;
+    } catch (ignored) {}
+    var nav = '';
+    try {
+      nav = navigator.language || (navigator.languages && navigator.languages[0]) || '';
+    } catch (ignored) { nav = ''; }
+    return /^zh/i.test(String(nav)) ? 'zh' : 'en';
+  }
+
+  function persistLang() {
+    try { localStorage.setItem(LANG_KEY, state.lang); } catch (ignored) {}
+  }
+
+  function setLang(lang) {
+    if (lang !== 'zh' && lang !== 'en') return;
+    if (lang === state.lang) return;
+    state.lang = lang;
+    persistLang();
+    applyLanguage();
+  }
+
+  function syncLangButtons() {
+    var buttons = document.querySelectorAll('[data-lang]');
+    for (var i = 0; i < buttons.length; i++) {
+      var lang = buttons[i].getAttribute('data-lang');
+      buttons[i].setAttribute('aria-pressed', lang === state.lang ? 'true' : 'false');
+    }
+  }
+
+  function applyStaticCopy() {
+    var nodes = document.querySelectorAll('[data-i18n]');
+    for (var i = 0; i < nodes.length; i++) {
+      var key = nodes[i].getAttribute('data-i18n');
+      if (key) nodes[i].textContent = t(key);
+    }
+    var placeholders = document.querySelectorAll('[data-i18n-placeholder]');
+    for (var j = 0; j < placeholders.length; j++) {
+      var placeholderKey = placeholders[j].getAttribute('data-i18n-placeholder');
+      if (placeholderKey) placeholders[j].setAttribute('placeholder', t(placeholderKey));
+    }
+    var ariaNodes = document.querySelectorAll('[data-i18n-aria-label]');
+    for (var k = 0; k < ariaNodes.length; k++) {
+      var ariaKey = ariaNodes[k].getAttribute('data-i18n-aria-label');
+      if (ariaKey) ariaNodes[k].setAttribute('aria-label', t(ariaKey));
+    }
+  }
+
+  function applyLanguage() {
+    document.documentElement.lang = state.lang === 'zh' ? 'zh-CN' : 'en';
+    document.title = t('docTitle');
+    applyStaticCopy();
+    syncLangButtons();
+    if (!state.started) return;
+    renderWorkspace();
+    renderStatus();
+    renderInstructionPanel();
+    renderConversationList();
+    renderThread(false);
+    renderGlobalBanner();
+    renderThreadError();
+  }
+
+  // ── Toasts / banners / strip errors ─────────────────────────────────────
+
+  function showToast(text) {
+    if (!dom.toast) return;
+    dom.toast.textContent = text;
+    dom.toast.className = 'toast show';
+    if (state.toastTimer !== null) clearTimeout(state.toastTimer);
+    state.toastTimer = setTimeout(function () {
+      state.toastTimer = null;
+      if (dom.toast) dom.toast.className = 'toast';
+    }, TOAST_MS);
+  }
+
+  function renderGlobalBanner() {
+    if (!dom.globalBanner) return;
+    var banner = state.banner;
+    if (!banner) {
+      dom.globalBanner.hidden = true;
+      return;
+    }
+    dom.globalBanner.hidden = false;
+    dom.globalBanner.className = 'banner ' + (banner.kind === 'auth' ? 'banner-auth' : 'banner-error');
+    dom.bannerTitle.textContent = banner.kind === 'auth'
+      ? t('authTitle')
+      : (typeof banner.title === 'string' && banner.title.length > 0 ? banner.title : t('errorTitle'));
+    var detail = '';
+    if (banner.kind === 'auth') {
+      detail = t('authBody') + (banner.detail ? ' ' + banner.detail : '');
+    } else if (typeof banner.detail === 'string') {
+      detail = banner.detail;
+    }
+    dom.bannerDetail.textContent = detail;
+    dom.bannerDetail.hidden = detail.length === 0;
+    dom.bannerRetry.hidden = typeof banner.retry !== 'function';
+    dom.bannerDismiss.hidden = banner.kind === 'auth';
+  }
+
+  function setGlobalBanner(spec) {
+    state.banner = spec || null;
+    renderGlobalBanner();
+  }
+
+  function clearGlobalBanner() {
+    if (!state.banner) return;
+    state.banner = null;
+    renderGlobalBanner();
+  }
+
+  function markAuthInvalid(detail) {
+    state.authInvalid = true;
+    state.banner = { kind: 'auth', detail: detail || '', retry: retryAuth };
+    renderGlobalBanner();
+    renderComposer();
+    renderNewButton();
+  }
+
+  function noteAuthRestored() {
+    if (!state.authInvalid) return;
+    state.authInvalid = false;
+    if (state.banner && state.banner.kind === 'auth') {
+      state.banner = null;
+      renderGlobalBanner();
+    }
+    renderComposer();
+    renderNewButton();
+  }
+
+  function retryAuth() {
+    state.authInvalid = false;
+    clearGlobalBanner();
+    loadInfo();
+    loadConversations({ initial: true, force: true });
+    if (state.selectedId !== null) openConversation(state.selectedId, { forceScroll: false });
+  }
+
+  function showThreadError(kind, message, maybeSent, retry) {
+    state.threadError = {
+      kind: kind,
+      message: typeof message === 'string' ? message : '',
+      maybeSent: maybeSent === true,
+      retry: typeof retry === 'function' ? retry : null
+    };
+    renderThreadError();
+  }
+
+  function clearThreadError() {
+    if (!state.threadError) return;
+    state.threadError = null;
+    renderThreadError();
+  }
+
+  function renderThreadError() {
+    if (!dom.threadError) return;
+    var error = state.threadError;
+    if (!error) {
+      dom.threadError.hidden = true;
+      dom.threadErrorText.textContent = '';
+      dom.threadErrorRetry.hidden = true;
+      return;
+    }
+    dom.threadError.hidden = false;
+    var text = error.kind === 'load'
+      ? t('loadThreadFailed', { message: error.message })
+      : t('sendFailed', { message: error.message });
+    if (error.maybeSent) text += ' ' + t('messageMaybeSent');
+    dom.threadErrorText.textContent = text;
+    dom.threadErrorRetry.hidden = typeof error.retry !== 'function';
+  }
+
+  // ── Clipboard ───────────────────────────────────────────────────────────
+
+  function legacyCopy(text) {
+    try {
+      var area = document.createElement('textarea');
+      area.value = text;
+      area.setAttribute('readonly', '');
+      area.style.position = 'fixed';
+      area.style.top = '-1000px';
+      area.style.opacity = '0';
+      document.body.appendChild(area);
+      area.focus();
+      area.select();
+      var ok = false;
+      try { ok = typeof document.execCommand === 'function' ? document.execCommand('copy') : false; } catch (ignored) { ok = false; }
+      document.body.removeChild(area);
+      return ok;
+    } catch (ignored) {
+      return false;
+    }
+  }
+
+  function copyText(text) {
+    if (!text) return Promise.resolve(false);
+    try {
+      var clipboard = navigator.clipboard;
+      if (clipboard && typeof clipboard.writeText === 'function' && window.isSecureContext !== false) {
+        return clipboard.writeText(text).then(function () { return true; }, function () { return legacyCopy(text); });
+      }
+    } catch (ignored) {}
+    return Promise.resolve(legacyCopy(text));
+  }
+
+  function copyAndToast(text) {
+    copyText(text).then(function (ok) {
+      showToast(t(ok ? 'toastCopied' : 'toastCopyFailed'));
+    }, function () {
+      showToast(t('toastCopyFailed'));
+    });
+  }
+
+  // ── Rendering: header, workspace, status ───────────────────────────────
+
+  function renderWorkspace() {
+    if (!dom.wsName) return;
+    var workspace = state.workspace;
+    if (workspace && workspace.title) {
+      dom.wsName.textContent = workspace.title;
+    } else if (workspace && workspace.path) {
+      dom.wsName.textContent = workspace.path;
+    } else {
+      dom.wsName.textContent = t('workspaceFallback');
+    }
+    if (dom.wsChip) {
+      dom.wsChip.title = workspace && workspace.path ? workspace.path : '';
+    }
+  }
+
+  function renderStatus() {
+    if (!dom.statusPill) return;
+    var level = state.health === 'ok' ? 'ok' : (state.health === 'down' ? 'down' : 'checking');
+    dom.statusPill.className = 'pill ' + level;
+    dom.statusText.textContent = level === 'ok' ? t('statusOnline') : (level === 'down' ? t('statusOffline') : t('statusChecking'));
+    dom.statusPill.title = level === 'ok'
+      ? (state.serverInfo || t('statusOkTitle'))
+      : (level === 'down' ? t('statusOfflineTitle') : t('statusCheckingTitle'));
+  }
+
+  function renderNewButton() {
+    if (!dom.newConversation) return;
+    dom.newConversation.textContent = state.creatingNew ? t('newConversationBusy') : t('newConversation');
+    dom.newConversation.disabled = state.creatingNew || state.authInvalid;
+  }
+
+  // ── Rendering: connection instructions ─────────────────────────────────
+
+  function renderToken() {
+    if (!dom.tokenText) return;
+    dom.tokenText.textContent = state.tokenRevealed && state.token ? state.token : maskToken();
+    dom.toggleToken.textContent = state.tokenRevealed ? t('connectHide') : t('connectShow');
+    dom.toggleToken.setAttribute('aria-pressed', state.tokenRevealed ? 'true' : 'false');
+  }
+
+  function renderInstructionPanel() {
+    if (!dom.instructionText) return;
+    var given = state.boot && typeof state.boot.instruction === 'string' ? state.boot.instruction.trim() : '';
+    dom.instructionText.textContent = instructionValue();
+    dom.instructionText.className = given.length > 0 ? 'instruction' : 'instruction instruction-fallback';
+    dom.endpointText.textContent = endpointValue() || '—';
+    dom.connectHint.textContent = state.boot && state.boot.tokenRequired === false
+      ? t('connectHintNoToken')
+      : (given.length > 0 ? t('connectHint') : t('connectMissing'));
+    renderToken();
+  }
+
+  function setConnectOpen(open) {
+    state.connectOpen = open === true;
+    if (dom.connectToggle) dom.connectToggle.setAttribute('aria-expanded', state.connectOpen ? 'true' : 'false');
+    if (dom.connectBody) dom.connectBody.hidden = !state.connectOpen;
+  }
+
+  // ── Rendering: conversations list ──────────────────────────────────────
+
+  function conversationRow(conversation) {
+    var row = el('div', 'conv-row');
+    row.setAttribute('role', 'listitem');
+    var selected = conversation.id === state.selectedId;
+    var button = el('button', selected ? 'conv-item selected' : 'conv-item');
+    button.type = 'button';
+    button.title = conversation.title || t('untitledConversation');
+    if (selected) button.setAttribute('aria-current', 'true');
+    var title = el('span', 'conv-title');
+    title.textContent = conversation.title || t('untitledConversation');
+    button.appendChild(title);
+    var meta = el('span', 'conv-meta');
+    var when = conversation.lastActiveAt || conversation.createdAt;
+    if (when !== null && when !== undefined) {
+      meta.appendChild(el('span', 'conv-time', formatTime(when)));
+    }
+    var running = conversation.running === true
+      || (state.pending !== null && state.pending.conversationId === conversation.id)
+      || (state.stopping && state.stopConversationId === conversation.id);
+    if (running) {
+      if (meta.children.length > 0) meta.appendChild(el('span', 'conv-sep', '·'));
+      var runningWrap = el('span', 'conv-run');
+      var dot = el('span', 'run-dot');
+      dot.setAttribute('aria-hidden', 'true');
+      runningWrap.appendChild(dot);
+      runningWrap.appendChild(el('span', null, t('running')));
+      meta.appendChild(runningWrap);
+    }
+    if (meta.children.length > 0) button.appendChild(meta);
+    button.addEventListener('click', function () { openConversation(conversation.id); });
+    row.appendChild(button);
+    return row;
+  }
+
+  function renderConversationList() {
+    if (!dom.convList) return;
+    clearNode(dom.convList);
+    if (!state.listLoaded && !state.listError) {
+      dom.convList.appendChild(el('p', 'list-placeholder', t('loadingConversations')));
+      renderNewButton();
+      return;
+    }
+    if (state.listError && state.conversations.length === 0) {
+      var errorWrap = el('div', 'list-empty');
+      errorWrap.appendChild(el('p', 'empty-title', state.listError.handled ? t('authListEmpty') : t('loadFailed')));
+      if (!state.listError.handled && state.listError.message) {
+        errorWrap.appendChild(el('p', 'empty-body', state.listError.message));
+      }
+      if (!state.listError.handled) {
+        var retry = el('button', 'btn small', t('retry'));
+        retry.type = 'button';
+        retry.addEventListener('click', function () {
+          state.listError = null;
+          renderConversationList();
+          loadConversations({ initial: true, force: true });
+        });
+        errorWrap.appendChild(retry);
+      }
+      dom.convList.appendChild(errorWrap);
+      renderNewButton();
+      return;
+    }
+    if (state.conversations.length === 0) {
+      var empty = el('div', 'list-empty');
+      empty.appendChild(el('p', 'empty-title', t('convEmptyTitle')));
+      empty.appendChild(el('p', 'empty-body', t('convEmptyBody')));
+      dom.convList.appendChild(empty);
+      renderNewButton();
+      return;
+    }
+    for (var i = 0; i < state.conversations.length; i++) {
+      dom.convList.appendChild(conversationRow(state.conversations[i]));
+    }
+    renderNewButton();
+  }
+
+  // ── Rendering: transcript / messages / composer ────────────────────────
+
+  function buildEmptyState(iconText, titleText, bodyText, actionLabel, action) {
+    var wrap = el('div', 'empty-state');
+    var icon = el('div', 'empty-icon', iconText);
+    icon.setAttribute('aria-hidden', 'true');
+    wrap.appendChild(icon);
+    wrap.appendChild(el('p', 'empty-title', titleText));
+    wrap.appendChild(el('p', 'empty-body', bodyText));
+    if (actionLabel && typeof action === 'function') {
+      var button = el('button', 'btn', actionLabel);
+      button.type = 'button';
+      button.addEventListener('click', action);
+      wrap.appendChild(button);
+    }
+    return wrap;
+  }
+
+  function messageNode(message, pending) {
+    var wrap = el('div', 'msg ' + message.role + (pending ? ' pending' : ''));
+    var meta = el('div', 'msg-meta');
+    meta.appendChild(el('span', 'msg-role', message.role === 'user' ? t('roleUser') : t('roleAssistant')));
+    if (message.at !== null && message.at !== undefined) {
+      var time = el('time', 'msg-time', formatTime(message.at));
+      try {
+        var datetime = new Date(message.at).toISOString();
+        time.setAttribute('datetime', datetime);
+      } catch (ignored) {}
+      meta.appendChild(time);
+    }
+    wrap.appendChild(meta);
+    var bubble = el('div', 'bubble');
+    bubble.setAttribute('dir', 'auto');
+    if (typeof message.text === 'string' && message.text.length > 0) {
+      bubble.textContent = message.text;
+    } else {
+      bubble.appendChild(el('span', 'bubble-empty', message.role === 'assistant' ? t('emptyReply') : t('emptyMessage')));
+    }
+    var note = message.role === 'assistant' ? reasonNote(message.reason) : '';
+    if (note) bubble.appendChild(el('p', 'reply-reason', note));
+    wrap.appendChild(bubble);
+    return wrap;
+  }
+
+  function typingNode() {
+    var wrap = el('div', 'msg assistant typing-msg');
+    var meta = el('div', 'msg-meta');
+    meta.appendChild(el('span', 'msg-role', t('roleAssistant')));
+    wrap.appendChild(meta);
+    var bubble = el('div', 'bubble typing-bubble');
+    var dots = el('span', 'typing-dots');
+    for (var i = 0; i < 3; i++) {
+      var dot = el('span', 'typing-dot');
+      dot.setAttribute('aria-hidden', 'true');
+      dots.appendChild(dot);
+    }
+    bubble.appendChild(dots);
+    var label = el('span', 'typing-text');
+    label.id = 'typingText';
+    if (state.stopping) {
+      label.textContent = t('composerHintStopping');
+    } else if (state.pending !== null && state.pending.conversationId === state.selectedId) {
+      label.textContent = t('typingLabel', { seconds: elapsedSeconds() });
+    } else {
+      label.textContent = t('typingRemote');
+    }
+    bubble.appendChild(label);
+    wrap.appendChild(bubble);
+    return wrap;
+  }
+
+  function isNearBottom() {
+    var node = dom.transcript;
+    if (!node) return true;
+    var scrollHeight = typeof node.scrollHeight === 'number' ? node.scrollHeight : 0;
+    var scrollTop = typeof node.scrollTop === 'number' ? node.scrollTop : 0;
+    var clientHeight = typeof node.clientHeight === 'number' ? node.clientHeight : 0;
+    return scrollHeight - scrollTop - clientHeight < 80;
+  }
+
+  function renderThreadHeader() {
+    if (!dom.threadTitle) return;
+    var conversation = state.thread ? state.thread.conversation : null;
+    var listEntry = state.selectedId !== null ? findConversation(state.selectedId) : null;
+    if (state.selectedId === null) {
+      dom.threadTitle.textContent = t('threadEmptyTitle');
+      dom.threadTitle.title = '';
+      dom.threadMeta.textContent = '';
+    } else if (conversation || listEntry) {
+      var current = conversation || listEntry;
+      var title = current.title || t('untitledConversation');
+      dom.threadTitle.textContent = title;
+      dom.threadTitle.title = current.title || '';
+      var parts = [];
+      var count = conversation && Array.isArray(state.thread.messages)
+        ? state.thread.messages.length
+        : current.messageCount;
+      if (typeof count === 'number' && count > 0) {
+        parts.push(count === 1 ? t('msgCountOne') : t('msgCount', { n: count }));
+      }
+      if (current.createdAt !== null && current.createdAt !== undefined) {
+        parts.push(t('createdAt', { time: formatTime(current.createdAt) }));
+      }
+      if (state.thread && Array.isArray(state.thread.pendingInput) && state.thread.pendingInput.length > 0) {
+        parts.push(t('pendingInputNote'));
+      }
+      dom.threadMeta.textContent = parts.join(' · ');
+    } else {
+      dom.threadTitle.textContent = t('untitledConversation');
+      dom.threadTitle.title = '';
+      dom.threadMeta.textContent = '';
+    }
+    var active = (state.pending !== null && state.pending.conversationId === state.selectedId)
+      || (state.stopping && state.stopConversationId === state.selectedId)
+      || (state.thread !== null && state.thread.running === true);
+    if (dom.runningPill) dom.runningPill.hidden = !active;
+    if (dom.runningText) {
+      dom.runningText.textContent = state.stopping ? t('composerHintStopping') : t('running');
+    }
+  }
+
+  function renderComposer() {
+    if (!dom.composer) return;
+    var hasConversation = state.selectedId !== null;
+    var canType = hasConversation && !state.authInvalid;
+    var busy = state.sending || state.stopping;
+    dom.composer.disabled = !canType;
+    var hasText = String(dom.composer.value || '').trim().length > 0;
+    dom.sendBtn.disabled = !canType || busy || state.loadingThread || !hasText;
+    var active = busy || (state.thread !== null && state.thread.running === true);
+    dom.stopBtn.hidden = !active;
+    dom.stopBtn.disabled = state.stopping;
+    dom.stopBtn.textContent = state.stopping ? t('stoppingBtn') : t('stop');
+    var hint;
+    if (state.stopping) hint = t('composerHintStopping');
+    else if (state.sending) hint = t('composerHintSending', { seconds: elapsedSeconds() });
+    else if (state.thread !== null && state.thread.running === true) hint = t('composerHintRunning');
+    else hint = t('composerHint');
+    dom.composerHint.textContent = hint;
+    dom.composerHint.className = 'composer-hint' + (active ? ' active' : '');
+  }
+
+  function renderThread(forceScroll) {
+    renderThreadHeader();
+    renderThreadError();
+    renderComposer();
+    if (!dom.transcript) return;
+    var stick = isNearBottom();
+    clearNode(dom.transcript);
+    if (state.selectedId === null) {
+      dom.transcript.appendChild(buildEmptyState(
+        '✦',
+        t('threadEmptyTitle'),
+        t('threadEmptyBody'),
+        t('startConversation'),
+        function () { createConversation(); }
+      ));
+    } else if (state.thread === null) {
+      dom.transcript.appendChild(el('p', 'thread-placeholder', state.loadingThread ? t('loadingThread') : t('noMessages')));
+    } else {
+      var messages = Array.isArray(state.thread.messages) ? state.thread.messages : [];
+      for (var i = 0; i < messages.length; i++) {
+        dom.transcript.appendChild(messageNode(messages[i], false));
+      }
+      var pending = state.pending;
+      var hasPending = pending !== null && pending.conversationId === state.selectedId;
+      if (hasPending) {
+        dom.transcript.appendChild(messageNode({ role: 'user', text: pending.text, at: pending.at }, true));
+      }
+      var active = hasPending || (state.stopping && state.stopConversationId === state.selectedId)
+        || (state.thread.running === true);
+      if (active) dom.transcript.appendChild(typingNode());
+      if (messages.length === 0 && !hasPending && !active) {
+        dom.transcript.appendChild(el('p', 'thread-placeholder', t('noMessages')));
+      }
+    }
+    if (forceScroll || stick) {
+      try { dom.transcript.scrollTop = dom.transcript.scrollHeight; } catch (ignored) {}
+    }
+  }
+
+  function autoGrowComposer() {
+    if (!dom.composer) return;
+    try {
+      dom.composer.style.height = 'auto';
+      var height = dom.composer.scrollHeight || 0;
+      if (height > COMPOSER_MAX_HEIGHT) height = COMPOSER_MAX_HEIGHT;
+      if (height < 44) height = 44;
+      dom.composer.style.height = height + 'px';
+    } catch (ignored) {}
+  }
+
+  // ── Health + info ───────────────────────────────────────────────────────
+
+  async function checkHealth() {
+    if (state.healthBusy) return;
+    state.healthBusy = true;
+    try {
+      var data = await request('GET', '/api/health', { auth: false, timeoutMs: HEALTH_TIMEOUT_MS });
+      state.health = 'ok';
+      var parts = [];
+      if (typeof data.service === 'string' && data.service.length > 0) parts.push(data.service);
+      if (typeof data.version === 'string' && data.version.length > 0) parts.push('v' + data.version);
+      state.serverInfo = parts.join(' ');
+    } catch (error) {
+      state.health = 'down';
+    } finally {
+      state.healthBusy = false;
+      renderStatus();
+    }
+  }
+
+  async function loadInfo() {
+    try {
+      var data = await request('GET', '/api/info', { timeoutMs: REQUEST_TIMEOUT_MS });
+      var workspace = normalizeWorkspace(data.workspace);
+      if (workspace) state.workspace = workspace;
+      var limits = data.limits && typeof data.limits === 'object' ? data.limits : null;
+      if (limits && typeof limits.messageTimeoutMs === 'number' && isFinite(limits.messageTimeoutMs) && limits.messageTimeoutMs > 0) {
+        state.messageTimeoutMs = Math.round(limits.messageTimeoutMs);
+      }
+      if (Array.isArray(data.endpoints)) {
+        var endpoints = [];
+        for (var i = 0; i < data.endpoints.length; i++) {
+          if (typeof data.endpoints[i] === 'string' && data.endpoints[i].length > 0) endpoints.push(data.endpoints[i]);
+        }
+        state.endpoints = endpoints;
+      }
+      renderWorkspace();
+      renderInstructionPanel();
+      renderStatus();
+    } catch (error) {
+      // /api/info is auxiliary (the bootstrap already carries the workspace,
+      // instruction and message timeout); the status dot and the conversation
+      // list surface real connectivity or token errors.
+      void error;
+    }
+  }
+
+  // ── Conversations: load / open / create ────────────────────────────────
+
+  async function loadConversations(options) {
+    var opts = options || {};
+    if (state.authInvalid && !opts.force) return;
+    if (state.loadingList) return;
+    state.loadingList = true;
+    if (!state.listLoaded) renderConversationList();
+    try {
+      var data = await request('GET', '/api/conversations', { timeoutMs: REQUEST_TIMEOUT_MS });
+      var raw = Array.isArray(data.conversations) ? data.conversations : [];
+      var next = [];
+      for (var i = 0; i < raw.length; i++) {
+        var conversation = normalizeConversation(raw[i]);
+        if (conversation) next.push(conversation);
+      }
+      sortConversations(next);
+      state.conversations = next;
+      state.listLoaded = true;
+      state.listError = null;
+      if (state.banner && state.banner.kind !== 'auth') clearGlobalBanner();
+      if (state.selectedId !== null && !findConversation(state.selectedId)) {
+        state.selectedId = null;
+        state.thread = null;
+        state.pending = null;
+        state.threadError = null;
+      }
+      renderConversationList();
+      if (state.thread && state.thread.conversation.id === state.selectedId) {
+        var selectedEntry = findConversation(state.selectedId);
+        if (selectedEntry && selectedEntry.title && selectedEntry.title !== state.thread.conversation.title) {
+          state.thread.conversation.title = selectedEntry.title;
+          renderThreadHeader();
+        }
+      }
+      if (state.selectedId === null && state.conversations.length > 0 && !opts.noAutoSelect) {
+        openConversation(state.conversations[0].id, {
+          silent: opts.quiet === true,
+          forceScroll: opts.quiet !== true
+        });
+      } else if (opts.quiet) {
+        maybeRefreshThreadFromList();
+      }
+    } catch (error) {
+      state.listError = error;
+      if (!opts.quiet) {
+        renderConversationList();
+        if (error && error.handled !== true) {
+          setGlobalBanner({
+            kind: 'error',
+            title: t('loadListFailed', { message: error.message }),
+            retry: function () { loadConversations({ initial: true, force: true }); }
+          });
+        }
+      }
+    } finally {
+      state.loadingList = false;
+      if (!state.listLoaded) renderConversationList();
+    }
+  }
+
+  function maybeRefreshThreadFromList() {
+    if (state.selectedId === null || state.sending || state.stopping || state.loadingThread) return;
+    var entry = findConversation(state.selectedId);
+    if (!entry) return;
+    var thread = state.thread;
+    if (!thread) return;
+    var listLast = entry.lastActiveAt || entry.createdAt || 0;
+    var threadLast = thread.conversation.lastActiveAt || thread.conversation.createdAt || 0;
+    var changed = entry.running !== thread.running || listLast > threadLast;
+    if (changed) openConversation(state.selectedId, { silent: true, forceScroll: false });
+  }
+
+  async function openConversation(id, options) {
+    var opts = options || {};
+    if (!id) return;
+    var seq = ++state.openSeq;
+    state.selectedId = id;
+    state.loadingThread = true;
+    if (!opts.keepError) state.threadError = null;
+    if (!state.thread || state.thread.conversation.id !== id) state.thread = null;
+    renderConversationList();
+    renderThread(false);
+    renderThreadError();
+    try {
+      var data = await request('GET', '/api/conversations/' + encodeURIComponent(id), { timeoutMs: REQUEST_TIMEOUT_MS });
+      if (seq !== state.openSeq || state.selectedId !== id) return;
+      var messages = [];
+      var previousMessages = state.thread && state.thread.conversation.id === id ? state.thread.messages : [];
+      if (Array.isArray(data.messages)) {
+        for (var i = 0; i < data.messages.length; i++) {
+          var message = normalizeMessage(data.messages[i]);
+          if (message) messages.push(message);
+        }
+      }
+      // A transcript read does not carry the "turn ended because timeout /
+      // input-required" verdict; keep that note while the trailing partial
+      // assistant text is unchanged.
+      if (messages.length > 0 && Array.isArray(previousMessages) && previousMessages.length > 0) {
+        var lastNew = messages[messages.length - 1];
+        var lastOld = previousMessages[previousMessages.length - 1];
+        if (lastNew.role === 'assistant' && lastOld.role === 'assistant'
+          && !lastNew.reason && lastOld.reason
+          && lastNew.text === lastOld.text) {
+          lastNew.reason = lastOld.reason;
+        }
+      }
+      var running = data.running === true;
+      var pendingInput = [];
+      if (Array.isArray(data.pendingInput)) {
+        for (var p = 0; p < data.pendingInput.length; p++) {
+          if (typeof data.pendingInput[p] === 'string') pendingInput.push(data.pendingInput[p]);
+        }
+      }
+      var incoming = normalizeConversation(data.conversation);
+      var previous = state.thread && state.thread.conversation.id === id
+        ? state.thread.conversation
+        : findConversation(id);
+      var merged = mergeConversation(previous ? normalizeConversation(previous) : null, incoming);
+      if (!merged) {
+        merged = {
+          id: id,
+          title: '',
+          createdAt: null,
+          lastActiveAt: null,
+          messageCount: messages.length,
+          running: running,
+          workspace: null
+        };
+      }
+      merged.messageCount = Math.max(merged.messageCount || 0, messages.length);
+      merged.running = running;
+      state.thread = { conversation: merged, messages: messages, running: running, pendingInput: pendingInput };
+      state.loadingThread = false;
+      upsertConversation(merged);
+      renderConversationList();
+      renderThread(opts.forceScroll !== undefined ? opts.forceScroll === true : !opts.silent);
+    } catch (error) {
+      if (seq !== state.openSeq || state.selectedId !== id) return;
+      state.loadingThread = false;
+      if (error && error.handled === true) {
+        renderThread(false);
+        return;
+      }
+      showThreadError('load', error.message, false, function () {
+        openConversation(id, { forceScroll: true });
+      });
+      renderThread(false);
+    }
+  }
+
+  async function createConversation() {
+    if (state.creatingNew || state.authInvalid) return;
+    state.creatingNew = true;
+    renderNewButton();
+    try {
+      var data = await request('POST', '/api/conversations', { body: {}, timeoutMs: CREATE_TIMEOUT_MS });
+      var conversation = normalizeConversation(data.conversation);
+      if (!conversation) throw new ApiError('parse', t('errBadResponse'));
+      var workspace = normalizeWorkspace(data.conversation && data.conversation.workspace);
+      if (workspace) {
+        state.workspace = workspace;
+        renderWorkspace();
+      }
+      state.conversations = state.conversations.filter(function (entry) { return entry.id !== conversation.id; });
+      state.conversations.push(conversation);
+      sortConversations(state.conversations);
+      state.listLoaded = true;
+      state.listError = null;
+      state.selectedId = conversation.id;
+      state.thread = { conversation: conversation, messages: [], running: false, pendingInput: [] };
+      state.pending = null;
+      state.threadError = null;
+      clearGlobalBanner();
+      renderConversationList();
+      renderThread(true);
+      focusComposer();
+      void loadConversations({ quiet: true, noAutoSelect: true });
+    } catch (error) {
+      if (error && error.handled !== true) {
+        setGlobalBanner({
+          kind: 'error',
+          title: t('createFailed', { message: error.message }),
+          retry: function () { createConversation(); }
+        });
+      }
+    } finally {
+      state.creatingNew = false;
+      renderNewButton();
+    }
+  }
+
+  function focusComposer() {
+    try {
+      if (dom.composer && !dom.composer.disabled) dom.composer.focus();
+    } catch (ignored) {}
+  }
+
+  // ── Sending / stopping ──────────────────────────────────────────────────
+
+  function restoreComposerText(text) {
+    if (!dom.composer) return;
+    if (String(dom.composer.value || '').length === 0) {
+      dom.composer.value = text;
+      autoGrowComposer();
+      renderComposer();
+    }
+  }
+
+  function reconcileComposerAfterFailure(id, text) {
+    var thread = state.thread;
+    if (!thread || thread.conversation.id !== id) return;
+    var messages = thread.messages || [];
+    for (var i = messages.length - 1; i >= 0; i--) {
+      if (messages[i].role === 'user' && messages[i].text === text) {
+        if (dom.composer && String(dom.composer.value || '') === text) {
+          dom.composer.value = '';
+          autoGrowComposer();
+          renderComposer();
+        }
+        return;
+      }
+    }
+  }
+
+  async function sendMessage() {
+    if (state.selectedId === null || state.sending || state.stopping || state.authInvalid) return;
+    var text = String(dom.composer.value || '').trim();
+    if (text.length === 0) return;
+    var id = state.selectedId;
+    state.pending = { conversationId: id, text: text, at: Date.now() };
+    state.sending = true;
+    state.sendStartedAt = Date.now();
+    dom.composer.value = '';
+    autoGrowComposer();
+    clearThreadError();
+    renderThread(true);
+    renderConversationList();
+    var controller = new AbortController();
+    state.sendAbort = controller;
+    var serverTimeout = state.messageTimeoutMs;
+    var timeoutMs = serverTimeout > 0 ? serverTimeout + MESSAGE_GRACE_MS : MESSAGE_FALLBACK_TIMEOUT_MS;
+    try {
+      var data = await request('POST', '/api/conversations/' + encodeURIComponent(id) + '/messages', {
+        body: { message: text },
+        timeoutMs: timeoutMs,
+        signal: controller.signal
+      });
+      var reply = normalizeReply(data.reply);
+      if (!reply.reason && typeof data.reason === 'string') reply.reason = data.reason;
+      var replyRunning = data.running === true;
+      var replyPendingInput = [];
+      if (Array.isArray(data.pendingInput)) {
+        for (var p = 0; p < data.pendingInput.length; p++) {
+          if (typeof data.pendingInput[p] === 'string') replyPendingInput.push(data.pendingInput[p]);
+        }
+      }
+      var now = Date.now();
+      var pendingAt = state.pending && state.pending.conversationId === id ? state.pending.at : now;
+      var incoming = normalizeConversation(data.conversation);
+      if (state.thread && state.thread.conversation.id === id) {
+        state.thread.messages.push({ role: 'user', text: text, at: pendingAt, reason: '' });
+        state.thread.messages.push({ role: 'assistant', text: reply.text, at: now, reason: reply.reason });
+        state.thread.running = replyRunning;
+        state.thread.pendingInput = replyPendingInput;
+        if (incoming) {
+          incoming.messageCount = Math.max(incoming.messageCount, state.thread.messages.length);
+          incoming.running = replyRunning;
+          state.thread.conversation = mergeConversation(state.thread.conversation, incoming);
+          upsertConversation(incoming);
+        }
+      }
+      state.pending = null;
+      renderThread(true);
+      renderConversationList();
+      void loadConversations({ quiet: true, noAutoSelect: true });
+      // When the turn is still running (timeout) or needs host-side action
+      // (input-required), keep the POST outcome on screen: it carries the
+      // reason note. Polling picks up the authoritative transcript later.
+      var needsFollowUp = replyRunning || (reply.reason.length > 0 && reply.reason !== 'idle');
+      if (state.selectedId === id && !needsFollowUp) openConversation(id, { silent: true, forceScroll: true });
+    } catch (error) {
+      var stoppedByUser = error && error.kind === 'aborted' && (state.stopRequested || state.stopping);
+      state.pending = null;
+      if (!stoppedByUser) {
+        restoreComposerText(text);
+        if (error && error.handled !== true) {
+          var maybeSent = error.kind === 'network' || error.kind === 'timeout';
+          showThreadError('send', error.message, maybeSent, sendMessage);
+          if (maybeSent) {
+            void openConversation(id, { silent: true, forceScroll: false, keepError: true }).then(function () {
+              reconcileComposerAfterFailure(id, text);
+            });
+          }
+        }
+        renderThread(false);
+      }
+    } finally {
+      state.sending = false;
+      state.sendStartedAt = 0;
+      state.sendAbort = null;
+      if (state.pending !== null && state.pending.conversationId === id) state.pending = null;
+      renderThread(false);
+      renderConversationList();
+    }
+  }
+
+  async function stopConversation() {
+    if (state.stopping) return;
+    var id = state.pending !== null ? state.pending.conversationId : state.selectedId;
+    if (id === null) return;
+    state.stopping = true;
+    state.stopRequested = true;
+    state.stopConversationId = id;
+    if (state.sendAbort) {
+      try { state.sendAbort.abort(); } catch (ignored) {}
+    }
+    renderThread(false);
+    renderConversationList();
+    try {
+      await request('POST', '/api/conversations/' + encodeURIComponent(id) + '/cancel', {
+        body: {},
+        timeoutMs: CANCEL_TIMEOUT_MS
+      });
+      showToast(t('toastStopped'));
+    } catch (error) {
+      if (error && error.kind === 'http' && error.status === 409) {
+        showToast(t('toastNoRunning'));
+      } else if (error && error.kind !== 'aborted' && error.handled !== true) {
+        showToast(t('toastStopFailed', { message: error.message }));
+      }
+    } finally {
+      state.stopping = false;
+      state.stopRequested = false;
+      state.stopConversationId = null;
+      renderThread(false);
+      renderConversationList();
+      if (state.selectedId !== null) {
+        void openConversation(state.selectedId, { silent: true, forceScroll: false });
+      }
+      void loadConversations({ quiet: true, noAutoSelect: true });
+    }
+  }
+
+  function tick() {
+    if (!state.started || !state.sending) return;
+    var label = $id('typingText');
+    if (label) label.textContent = t('typingLabel', { seconds: elapsedSeconds() });
+    if (dom.composerHint && state.sending && !state.stopping) {
+      dom.composerHint.textContent = t('composerHintSending', { seconds: elapsedSeconds() });
+    }
+  }
+
+  // ── Polling ─────────────────────────────────────────────────────────────
+
+  function pollList() {
+    if (!state.started) return;
+    if (state.authInvalid || state.sending || state.stopping || state.creatingNew) return;
+    if (typeof document.hidden === 'boolean' && document.hidden) return;
+    // A conversation whose turn is still running needs a transcript refresh,
+    // not just the list (the list's `running` is per in-flight HTTP request).
+    if (state.selectedId !== null && state.thread !== null && state.thread.running === true && !state.loadingThread) {
+      void openConversation(state.selectedId, { silent: true, forceScroll: false });
+    }
+    void loadConversations({ quiet: true });
+  }
+
+  function startTimers() {
+    state.healthTimer = setInterval(function () { void checkHealth(); }, HEALTH_POLL_MS);
+    state.listTimer = setInterval(pollList, LIST_POLL_MS);
+    state.tickTimer = setInterval(tick, TICK_MS);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('beforeunload', onBeforeUnload);
+  }
+
+  function onVisibilityChange() {
+    if (document.visibilityState && document.visibilityState !== 'visible') return;
+    if (!state.started) return;
+    void checkHealth();
+    if (state.authInvalid) return;
+    void loadConversations({ quiet: true });
+    if (state.selectedId !== null && !state.sending && !state.stopping) {
+      void openConversation(state.selectedId, { silent: true, forceScroll: false });
+    }
+  }
+
+  function onBeforeUnload(event) {
+    if (!state.sending) return undefined;
+    try { event.preventDefault(); } catch (ignored) {}
+    event.returnValue = '';
+    return '';
+  }
+
+  // ── Events / init ───────────────────────────────────────────────────────
+
+  function cacheDom() {
+    dom.app = $id('app');
+    dom.bootView = $id('bootView');
+    dom.statusPill = $id('statusPill');
+    dom.statusText = $id('statusText');
+    dom.wsChip = $id('wsChip');
+    dom.wsName = $id('wsName');
+    dom.globalBanner = $id('globalBanner');
+    dom.bannerTitle = $id('bannerTitle');
+    dom.bannerDetail = $id('bannerDetail');
+    dom.bannerRetry = $id('bannerRetry');
+    dom.bannerDismiss = $id('bannerDismiss');
+    dom.connectToggle = $id('connectToggle');
+    dom.connectBody = $id('connectBody');
+    dom.copyInstruction = $id('copyInstruction');
+    dom.instructionText = $id('instructionText');
+    dom.endpointText = $id('endpointText');
+    dom.tokenText = $id('tokenText');
+    dom.toggleToken = $id('toggleToken');
+    dom.copyEndpoint = $id('copyEndpoint');
+    dom.copyToken = $id('copyToken');
+    dom.copyPair = $id('copyPair');
+    dom.connectHint = $id('connectHint');
+    dom.convList = $id('convList');
+    dom.newConversation = $id('newConversation');
+    dom.threadTitle = $id('threadTitle');
+    dom.threadMeta = $id('threadMeta');
+    dom.runningPill = $id('runningPill');
+    dom.runningText = $id('runningText');
+    dom.transcript = $id('transcript');
+    dom.threadError = $id('threadError');
+    dom.threadErrorText = $id('threadErrorText');
+    dom.threadErrorRetry = $id('threadErrorRetry');
+    dom.composer = $id('composerInput');
+    dom.composerHint = $id('composerHint');
+    dom.sendBtn = $id('sendBtn');
+    dom.stopBtn = $id('stopBtn');
+    dom.toast = $id('toast');
+  }
+
+  function bindEvents() {
+    var langButtons = document.querySelectorAll('[data-lang]');
+    for (var i = 0; i < langButtons.length; i++) {
+      (function (button) {
+        button.addEventListener('click', function () {
+          setLang(button.getAttribute('data-lang'));
+        });
+      })(langButtons[i]);
+    }
+    dom.connectToggle.addEventListener('click', function () {
+      setConnectOpen(!state.connectOpen);
+    });
+    dom.copyInstruction.addEventListener('click', function () {
+      copyAndToast(instructionValue());
+    });
+    dom.copyEndpoint.addEventListener('click', function () {
+      copyAndToast(endpointValue());
+    });
+    dom.copyToken.addEventListener('click', function () {
+      copyAndToast(state.token);
+    });
+    dom.copyPair.addEventListener('click', function () {
+      var endpoint = endpointValue() || pageOrigin();
+      copyAndToast('Endpoint: ' + endpoint + '\nAuthorization: Bearer ' + state.token);
+    });
+    dom.toggleToken.addEventListener('click', function () {
+      state.tokenRevealed = !state.tokenRevealed;
+      renderToken();
+    });
+    dom.newConversation.addEventListener('click', function () {
+      void createConversation();
+    });
+    dom.sendBtn.addEventListener('click', function () {
+      void sendMessage();
+    });
+    dom.stopBtn.addEventListener('click', function () {
+      void stopConversation();
+    });
+    dom.bannerRetry.addEventListener('click', function () {
+      var banner = state.banner;
+      if (!banner || typeof banner.retry !== 'function') return;
+      state.banner = null;
+      renderGlobalBanner();
+      try { banner.retry(); } catch (ignored) {}
+    });
+    dom.bannerDismiss.addEventListener('click', function () {
+      clearGlobalBanner();
+    });
+    dom.threadErrorRetry.addEventListener('click', function () {
+      var error = state.threadError;
+      if (!error || typeof error.retry !== 'function') return;
+      clearThreadError();
+      try { error.retry(); } catch (ignored) {}
+    });
+    dom.composer.addEventListener('input', function () {
+      autoGrowComposer();
+      renderComposer();
+    });
+    dom.composer.addEventListener('keydown', function (event) {
+      if (event.isComposing || event.keyCode === 229) return;
+      if (event.key !== 'Enter' || event.shiftKey) return;
+      event.preventDefault();
+      void sendMessage();
+    });
+  }
+
+  function showBootView() {
+    if (dom.app) dom.app.hidden = true;
+    if (dom.bootView) dom.bootView.hidden = false;
+  }
+
+  function showApp() {
+    if (dom.bootView) dom.bootView.hidden = true;
+    if (dom.app) dom.app.hidden = false;
+  }
+
+  function hideTokenUi() {
+    var tokenItem = $id('tokenItem');
+    if (tokenItem) tokenItem.hidden = true;
+    var copyPair = $id('copyPair');
+    if (copyPair) copyPair.hidden = true;
+    if (dom.copyToken) dom.copyToken.hidden = true;
+    if (dom.toggleToken) dom.toggleToken.hidden = true;
+  }
+
+  function init() {
+    cacheDom();
+    if (!dom.app) return;
+    state.lang = detectLang();
+    bindEvents();
+    applyLanguage();
+    var boot = readBoot();
+    if (!boot) {
+      showBootView();
+      return;
+    }
+    state.boot = boot;
+    state.token = boot.token;
+    if (boot.tokenRequired === false) hideTokenUi();
+    state.apiOrigin = computeApiOrigin();
+    state.workspace = boot.workspace;
+    state.messageTimeoutMs = boot.messageTimeoutMs;
+    state.started = true;
+    showApp();
+    setConnectOpen(true);
+    renderWorkspace();
+    renderStatus();
+    renderInstructionPanel();
+    renderConversationList();
+    renderThread(false);
+    renderNewButton();
+    void checkHealth();
+    void loadInfo();
+    void loadConversations({ initial: true, force: true });
+    startTimers();
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>

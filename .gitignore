@@ -1,0 +1,5 @@
+.dsh-project-memory/
+node_modules/
+docs/
+*.tgz
+.env

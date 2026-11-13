@@ -1,0 +1,62 @@
+{
+  "name": "dsh-lan-access",
+  "version": "0.4.0",
+  "private": false,
+  "description": "Expose the DeepSeek Harness Web GUI on localhost or the LAN (password or explicit passwordless mode, expiry presets), and serve a separate chat-only port for other agents with selectable workspace and its own expiry.",
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "chat-host.js",
+    "chat.html",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "assets/icon-180.png",
+    "assets/screenshots/*.png",
+    "screenshots.json",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-client-ui-settings"
+      ]
+    }
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/CY-W-2000/dsh-lan-access.git"
+  },
+  "homepage": "https://github.com/CY-W-2000/dsh-lan-access#readme",
+  "bugs": {
+    "url": "https://github.com/CY-W-2000/dsh-lan-access/issues"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "lan",
+    "remote-access",
+    "chat-api"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "author": "CY-W-2000"
+}
