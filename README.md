@@ -1,85 +1,144 @@
-# dsh-lan-access
+# dsh-lan-access · 局域网访问 / LAN access
 
-A DSH bundle that opens two extra network surfaces for **DeepSeek Harness**, with every switch applied immediately from **Settings → LAN access** (no save button):
+A DSH bundle that opens two extra network surfaces for **DeepSeek Harness** — every switch applies immediately from **Settings → LAN access**, no save button.
+为 **DeepSeek Harness** 多开两个网络入口，全部在「设置 → 局域网访问」里即时开关、即时生效，无需保存。
 
-1. **Network port (localhost)** — serve the same Web GUI on `127.0.0.1:<port>` for local browser tabs, scripts, and preview tools.
-2. **LAN share** — bind that port to `0.0.0.0` so other devices on the network can use the full DSH UI. Choose **password protection** (scrypt-hashed password, rotatable) or explicitly **no password** behind a blocking security warning; either way an **expiry** can be set with quick presets (10 min / 20 min / 1 h / 1 day / custom / never).
-3. **Chat-only window (separate port)** — a lightweight, standalone chat page for **other AI agents**: copy a ready-made connection instruction and paste it into another agent so it can create conversations over HTTP, send messages, and read replies. This port can require an access **Token** or explicitly run **without a token** (with a security warning), can be **expired** on the same quick presets, and lets you pick which **workspace** new conversations are created in.
-
-Everything is local-first: the gateway speaks plain HTTP on your machine/LAN, stores its state under `$DSH_HOME/lan-access/state.json` (Windows: `C:\Users\<you>\.dsh\lan-access\state.json`, user-only permissions), and never sends anything off-machine.
+[中文](#中文) · [English](#english)
 
 ![Settings → LAN access](assets/screenshots/settings.png)
 
-## Install
+## 中文
 
-The repository is a DSH bundle (declares `dsh.bundle` and ships `cordis.patch.yml`):
+### 功能
+
+1. **网络端口（本机）** — 在 `127.0.0.1:<端口>` 再监听一份 DSH Web 界面，本机浏览器直接访问，不需要密码。
+2. **局域网分享** — 把该端口改绑到 `0.0.0.0`，局域网内其他设备可用完整 DSH 界面：可选**密码保护**（scrypt 加盐哈希、可修改/清空），也可显式选择**不设置密码**（需确认安全警告）；两种模式都支持**过期时间**快捷选项（10 分钟 / 20 分钟 / 1 小时 / 1 天 / 自定义 / 永不过期）。局域网设备看到的设置页始终是只读的。
+3. **仅对话窗口（独立端口）** — 一个轻量的独立对话页面，同时提供 **供其他 Agent 调用的 HTTP 接口**：复制「连接指示」粘给别的 Agent，即可在所选工作区新建对话、发消息、取回复。支持 **Token 鉴权**或显式**免 Token**、独立**过期时间**，以及**工作区选择**（只影响新对话，不接管已有会话）。
+
+所有配置保存在 `$DSH_HOME/lan-access/state.json`（Windows：`C:\Users\<你>\.dsh\lan-access\state.json`，仅当前用户可读写），不会把数据发送到本机以外。
+
+### 安装
 
 ```sh
 dsh plugin add https://github.com/CY-W-2000/dsh-lan-access
 ```
 
-Then restart/remount the plugin if your DSH build asks for it, open **Settings → LAN access**, and flip the switches you need.
+安装后在 DSH 中重新挂载/重启该插件（视版本而定），打开 **设置 → 局域网访问** 即可。
 
-## Network port & LAN share
+### 网络端口与局域网分享
 
-- **Network port** on: listens on `127.0.0.1:<port>`, no password. Use the copy button in Settings to open it.
-- **LAN share** on: the same port is rebound to `0.0.0.0`, and the settings page lists the LAN URLs to share.
-- **Password protection** (default) — set a password; LAN visitors see a login page and receive a signed, HTTP-only session cookie. Changing the password invalidates every existing LAN session.
-- **No password** — allowed only after confirming a blocking warning dialog; anyone who can reach the port can open DSH directly. You can switch back to password protection at any time, and setting a password automatically exits passwordless mode.
-- **Expiry** — quick presets or a custom date; expired LAN requests are refused with an "expired" page. The localhost port is unaffected.
-- Visitors from the LAN always get a **read-only** settings page; only the host machine can change configuration.
+- 打开「网络端口」后监听 `127.0.0.1:<端口>`，无密码。
+- 打开「局域网分享」后同一端口改绑 `0.0.0.0`，设置页会列出可分享的局域网地址。
+- **密码保护**（默认）：设置密码后，局域网访问需登录，登录成功下发签名的 HttpOnly 会话 Cookie；修改密码会让所有既有局域网会话失效。
+- **不设置密码**：必须确认阻塞式安全警告后生效；任何能访问该端口的设备都可直接进入 DSH。切回密码保护或设置密码会自动退出无密码模式。
+- **过期时间**：快捷选项或自定义时间；过期后局域网请求返回「已过期」页面，本机 `127.0.0.1` 端口不受影响。
 
-## Chat-only window (for other agents)
+### 仅对话窗口（给其他 Agent 用）
 
-![Expiry presets and security warning](assets/screenshots/warning.png)
+- 独立端口（默认 `8091`），页面 `chat.html` 自带样式脚本、无外部依赖。
+- **Token**（默认）：`Authorization: Bearer <token>`，可在设置页轮换，轮换后旧链接立即失效。
+- **免 Token**：必须确认安全警告；连接指示会自动省略鉴权头并提醒仅限可信网络。
+- **过期时间**：到期后页面与 `/api/*` 返回 403（`/api/health` 仍可探活并报告 `expired: true`）。
+- **工作区**：可选默认工作区或当前 DSH 中的任意工作区；之后的新对话创建在该工作区，每个对话记录自己的归属，删除的工作区自动回退默认工作区。
 
-- Runs on its own port (default `8091`) and serves a dependency-free chat page (`chat.html`).
-- **Token** (default) — `Authorization: Bearer <token>`; the token can be rotated in Settings, invalidating old links.
-- **No token** — explicit toggle behind a blocking warning; the connection instruction then omits the `Authorization` header.
-- **Expiry** — the chat page and `/api/*` answer 403 once expired, while `/api/health` still reports `expired: true`.
-- **Workspace** — choose the default workspace or any workspace in the current DSH install. New conversations are created there (each conversation records its own workspace); existing sessions are never taken over, and a deleted workspace falls back to the default one.
+#### HTTP 接口
 
-### HTTP API (agent-facing)
+| 接口 | 作用 |
+| --- | --- |
+| `GET /api/health` | 健康检查 + `expired` 标记（无需鉴权） |
+| `GET /api/info` | 服务信息、鉴权模式、生效工作区、工作区列表、过期时间 |
+| `POST /api/conversations` | 在生效工作区新建对话 |
+| `POST /api/conversations/:id/messages` | 发送一条消息并等待本轮回复 |
+| `GET /api/conversations/:id` | 读取对话记录 |
+| `GET /api/conversations` | 列出通过该接口创建的对话 |
+| `POST /api/conversations/:id/cancel` | 取消当前生成 |
+
+回复结构为 `{ reply: { text, reason }, reason, pendingInput, running, conversation }`。若主机端需要工具审批，接口返回 `reason: "input-required"`，在主机处理后再用 GET 读取。
+
+### 安全说明
+
+- 网关是**明文 HTTP**：只在可信网络使用，跨不可信网络请叠加 TLS 反向代理或 VPN。
+- **不设置密码**与**免 Token** 是显式降低安全性的选项：前者让任何能访问端口的设备进入完整 DSH（文件、命令、工具、审批、额度），后者让任何人可新建对话并消耗模型额度；启用前必须确认警告，仅限完全可信网络。
+- 状态文件包含密码哈希（scrypt+salt）、签名密钥、对话 Token 与会话索引，权限 `0600`。
+- 不会执行来自网络的代码；对话接口的输入有校验与长度限制。
+
+### 限制
+
+- 仅 IPv4；插件内部不终止 TLS。
+- 仅对话端口只能**新建**对话，不会列出或接管主机已有会话。
+- 局域网过期只影响局域网监听；对话过期只影响对话端口。
+
+### 开发与许可
+
+- `index.js` — Host 入口：持久化配置、设置 API、HTTP/WebSocket 反向代理、监听器生命周期。
+- `chat-host.js` — 仅对话监听：鉴权/过期、`chat.html` 托管、对话 API（通过 DSH `sessionController`）。
+- `client.js` — 设置页（Cordis 客户端模块）；`chat.html` — 独立对话页面。
+- MIT，见 [LICENSE](LICENSE)。
+
+## English
+
+### What it does
+
+1. **Network port (localhost)** — serve the Web GUI on `127.0.0.1:<port>` for local tabs/scripts; no password.
+2. **LAN share** — bind that port to `0.0.0.0` so other devices can use the full DSH UI. Choose **password protection** (scrypt-hashed, rotatable) or explicitly **no password** behind a blocking warning; both support **expiry** presets (10 min / 20 min / 1 h / 1 day / custom / never). LAN visitors always get a read-only settings page.
+3. **Chat-only window (separate port)** — a standalone lightweight chat page plus an **agent-facing HTTP API**: copy the connection instruction into another agent so it can create conversations in a **selected workspace**, send messages, and read replies. Supports **token** or explicitly confirmed **token-free** access, its own **expiry**, and **workspace selection** (new conversations only; existing sessions are never taken over).
+
+State lives in `$DSH_HOME/lan-access/state.json` (Windows: `C:\Users\<you>\.dsh\lan-access\state.json`, user-only permissions); nothing leaves the machine.
+
+### Install
+
+```sh
+dsh plugin add https://github.com/CY-W-2000/dsh-lan-access
+```
+
+Remount/restart the plugin if your DSH build asks, then open **Settings → LAN access**.
+
+### Network port & LAN share
+
+- **Network port** listens on `127.0.0.1:<port>` without a password.
+- **LAN share** rebinds the same port to `0.0.0.0`; Settings lists the LAN URLs to share.
+- **Password protection** (default): LAN visitors sign in and receive a signed HttpOnly cookie; changing the password invalidates existing sessions.
+- **No password**: only after confirming a blocking security warning; anyone reaching the port gets the full DSH UI. Setting a password or switching back exits passwordless mode.
+- **Expiry**: quick presets or a custom date; expired LAN requests get an "expired" page, while the localhost port is unaffected.
+
+### Chat-only window (for other agents)
+
+- Own port (default `8091`), self-contained `chat.html` with no external dependencies.
+- **Token** (default): `Authorization: Bearer <token>`, rotatable; old links stop working after rotation.
+- **No token**: only after confirming a blocking warning; the connection instruction omits the auth header.
+- **Expiry**: after it passes, the page and `/api/*` return 403 (`/api/health` still reports `expired: true`).
+- **Workspace**: pick the default workspace or any workspace in this DSH install; new conversations are created there and each conversation records its workspace; a deleted workspace falls back to the default one.
+
+#### HTTP API
 
 | Endpoint | Purpose |
 | --- | --- |
 | `GET /api/health` | liveness + `expired` flag (no auth) |
-| `GET /api/info` | service info, token mode, effective workspace, workspaces, expiry |
-| `POST /api/conversations` | create a new conversation in the effective workspace |
+| `GET /api/info` | service info, auth mode, effective workspace, workspace list, expiry |
+| `POST /api/conversations` | create a conversation in the effective workspace |
 | `POST /api/conversations/:id/messages` | send one message and wait for the turn's reply |
 | `GET /api/conversations/:id` | read the transcript |
 | `GET /api/conversations` | list conversations created through this API |
 | `POST /api/conversations/:id/cancel` | cancel the running turn |
 
-The chat page and the API share the same auth mode; the copyable "connection instruction" in Settings includes the real LAN base URL, auth mode, workspace, and endpoint list. Replies are returned as `{ reply: { text, reason }, reason, pendingInput, running, conversation }`. If the host agent asks for tool approval, the call returns `reason: "input-required"`; handle it on the host and read the result with `GET`.
+Replies are `{ reply: { text, reason }, reason, pendingInput, running, conversation }`. If the host needs tool approval the call returns `reason: "input-required"`; handle it on the host and read the result with `GET`.
 
-![LAN password login](assets/screenshots/login.png)
+### Security notes
 
-## Security notes
+- The gateway is **plain HTTP**: trusted networks only, or put TLS/VPN in front.
+- **No password** and **no token** are deliberate reductions of security: the former exposes the whole DSH UI (files, commands, tools, approvals, quota), the latter lets anyone create conversations and consume model quota. Confirm the warning and use trusted networks only.
+- The state file contains the password hash (scrypt + salt), signing secret, chat token and conversation index; written with `0600`.
+- The plugin does not execute inbound network input; conversation payloads are validated and bounded.
 
-- The gateway is **plain HTTP**; use it on trusted networks, or put TLS/VPN in front for anything else.
-- **No password** and **no token** are deliberate, explicitly confirmed reductions of security: anyone who can reach the port gets the full DSH UI (files, commands, tools, approvals, quota) or can create conversations that consume model quota. Only enable them on networks you fully trust.
-- LAN sessions are scoped by a signed cookie; the plugin mints them through DSH's own `connection.authenticatedUrl()` mechanism and proxies HTTP/WebSocket with the host/loopback authority rewritten, so DSH's authentication model is unchanged for localhost.
-- The state file contains the password hash (scrypt + salt), the gateway signing secret, the chat token, and the conversation index; it is written with user-only permissions (`0600`).
-- The plugin does not execute inbound network input; conversation API payloads are validated and bounded.
+### Limitations
 
-## Requirements & limitations
-
-- DSH build that supports `dsh.bundle` bundles (Cordis plugin profile).
 - IPv4 only; no TLS termination inside the plugin.
-- The chat-only port can create new conversations only — it never lists or takes over sessions that already exist in the host.
-- Expiry applies to the LAN listener and the chat listener independently; the localhost port is not affected by LAN expiry.
-- Windows Firewall may need an inbound rule for the LAN port (the settings page and README explain how).
+- The chat-only port only creates new conversations; it never lists or takes over existing sessions.
+- LAN expiry affects only the LAN listener; chat expiry affects only the chat port.
 
-## Development
+### Development & license
 
-The plugin is plain ESM with no build step:
-
-- `index.js` — host entry: persisted config, Settings API (`/dsh-lan/api/state`, `/dsh-lan/api/update`), HTTP/WebSocket reverse proxy, listener lifecycle.
+- `index.js` — host entry: persisted config, Settings API, HTTP/WebSocket reverse proxy, listener lifecycle.
 - `chat-host.js` — chat-only listener: auth/expiry, `chat.html` hosting, conversation API through DSH's `sessionController`.
-- `client.js` — the Settings page (Cordis client module).
-- `chat.html` — self-contained chat window.
-
-## License
-
-MIT — see [LICENSE](LICENSE).
+- `client.js` — the Settings page (Cordis client module); `chat.html` — the standalone chat window.
+- MIT — see [LICENSE](LICENSE).
