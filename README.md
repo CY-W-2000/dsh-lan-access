@@ -7,6 +7,31 @@ A DSH bundle that opens two extra network surfaces for **DeepSeek Harness** — 
 
 ![Settings → LAN access](assets/screenshots/settings.png)
 
+## 更新说明 / Release notes
+
+### v0.4.1 — 2026-12-15
+
+**适配 DSH 0.3（修复升级后「读取状态失败」/ 网关 503）**
+
+- DSH 0.3 移除了旧的 `connection.authenticatedUrl()` 启动令牌换 Cookie 流程；网关改为向 DSH 的 `connection.authentication` 注册**仅回环使用**的桥接认证提供者（随机 256-bit 密钥，仅网关转发时附带并剥离客户端伪造头），HTTP 与 WebSocket 代理均支持。
+- 修复 DSH 0.3 下设置页无法读取状态、本机/局域网网关返回「网关尚未就绪」的问题。
+- 兼容 `requestRejection` 移除与 `/` 根页面的 Fetch `Headers` 校验；旧版 DSH 0.2.x 自动回退到 launch-token Cookie 交换。
+- 无配置变更：已有端口、密码、免密码/免 Token 模式、过期时间与工作区选择全部保留。
+- 预构建包：[`dsh-lan-access.tgz`](https://github.com/CY-W-2000/dsh-lan-access/releases/latest/download/dsh-lan-access.tgz)（也可从源码安装）。
+
+**English — DSH 0.3 compatibility (fixes "failed to read status" / gateway 503 after upgrading)**
+
+- DSH 0.3 removed the old `connection.authenticatedUrl()` launch-token cookie exchange. The gateway now registers a **loopback-only bridge authentication provider** with DSH's `connection.authentication` (random 256-bit secret, attached only when the gateway forwards a request; client-supplied copies are stripped). HTTP and WebSocket proxying are both covered.
+- Fixes the settings page failing to read state and the localhost/LAN gateway returning "Gateway not ready" on DSH 0.3.
+- Handles the removal of `requestRejection` and the Fetch `Headers` verification used by the `/` root page; older 0.2.x builds automatically fall back to the launch-token cookie exchange.
+- No configuration changes: existing ports, password, passwordless/token-free modes, expiry and workspace selection are preserved.
+- Prebuilt package: [`dsh-lan-access.tgz`](https://github.com/CY-W-2000/dsh-lan-access/releases/latest/download/dsh-lan-access.tgz) (source install still works).
+
+### v0.4.0 — 2026-11-14
+
+- 仅对话窗口新增**生效时间**（与局域网分享一致的快捷选项）与**工作区选择**（只影响新对话）；版本号调整为 0.4.0。
+- Chat-only window gains its own **expiry** presets and **workspace selection** (new conversations only); version set to 0.4.0.
+
 ## 中文
 
 ### 功能
