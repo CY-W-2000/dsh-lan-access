@@ -55,6 +55,12 @@ const API_UPDATE = 'api/update'
 const API_LEGACY_SAVE = 'api/save'
 /** Marker header added to requests forwarded for a LAN client; presence means read-only. */
 const GATEWAY_MARKER = 'x-dsh-lan-gateway'
+/**
+ * Random per-activation secret the gateway attaches when forwarding a request
+ * to the loopback DSH web server. The plugin registers a Connection
+ * authentication provider that exchanges it for an owner Peer (DSH 0.3+).
+ */
+const BRIDGE_HEADER = 'x-dsh-lan-bridge'
 /** Gateway browser-session cookie name. */
 const COOKIE_NAME = 'dsh_lan_session'
 /** Gateway-internal paths on the network listener. */
@@ -895,6 +901,69 @@ export function apply(ctx) {
     return authPromise
   }
 
+  // ── Loopback bridge authentication (DSH 0.3+) ────────────────────────────
+
+  /** @type {string | null} */
+  let bridgeSecret = null
+  /** @type {any} */
+  let bridgePeer = null
+  /** @type {(() => void) | null} */
+  let disposeBridgeProvider = null
+
+  /**
+   * Register an owner credential with DSH's Connection authentication
+   * registry. The gateway attaches this secret when it forwards a request to
+   * the loopback web server; DSH admits that request as an owner Peer. Builds
+   * without the provider registry keep using the launch-token cookie exchange.
+   * @returns {boolean} whether the bridge is available.
+   */
+  function ensureBridge() {
+    if (bridgeSecret !== null) return true
+    const connection = ctx.connection
+    // `connection.authentication` is an optional service (DSH 0.3+ only): read it
+    // without an inject requirement so older builds keep the cookie fallback.
+    const authentication = typeof ctx.get === 'function' ? ctx.get('connection.authentication') : undefined
+    if (connection === null || typeof connection !== 'object') return false
+    if (typeof connection.createPeer !== 'function' || typeof authentication?.register !== 'function') return false
+    const secret = randomBytes(32).toString('hex')
+    const peer = connection.createPeer({ principal: { kind: 'owner' } })
+    const dispose = authentication.register({
+      authenticate(request) {
+        const headers = request?.headers
+        // Some verification paths pass Node's plain header object; the web-app
+        // root resource passes a Fetch Headers instance.
+        const value = headers === undefined || headers === null
+          ? undefined
+          : typeof headers.get === 'function' ? headers.get(BRIDGE_HEADER) : headers[BRIDGE_HEADER]
+        if (typeof value !== 'string' || !safeEqual(value, secret)) return undefined
+        if (peer?.signal?.aborted === true) return undefined
+        return peer
+      },
+    })
+    bridgePeer = peer
+    disposeBridgeProvider = typeof dispose === 'function' ? dispose : null
+    bridgeSecret = secret
+    return true
+  }
+
+  /** Withdraw the bridge authentication registration and dispose its Peer. */
+  function disposeBridge() {
+    if (disposeBridgeProvider !== null) {
+      try {
+        disposeBridgeProvider()
+      } catch {
+        // The owning scope may already be disposed.
+      }
+      disposeBridgeProvider = null
+    }
+    const peer = bridgePeer
+    bridgePeer = null
+    bridgeSecret = null
+    if (peer !== null && typeof peer.dispose === 'function') {
+      void Promise.resolve(peer.dispose()).catch(() => undefined)
+    }
+  }
+
   // ── Network listener: password gate, login handling, proxy ──────────────
 
   /** @type {import('node:http').Server | null} */
@@ -1051,17 +1120,18 @@ export function apply(ctx) {
    * Build the upstream request headers for one forwarded HTTP request.
    * @param {import('node:http').IncomingMessage} req incoming request.
    * @param {URL} target upstream origin.
-   * @param {string} hostCookie DSH browser-session cookie pair.
+   * @param {string} hostCookie DSH browser-session cookie pair ('' in bridge mode).
    * @param {string} clientOrigin origin the browser used.
    * @param {boolean} lanClient whether the request arrived over the LAN.
+   * @param {string | null} bridgeSecretValue bridge secret, or null for cookie mode.
    * @returns {Record<string, string | string[]>} headers.
    */
-  function forwardHeaders(req, target, hostCookie, clientOrigin, lanClient) {
+  function forwardHeaders(req, target, hostCookie, clientOrigin, lanClient, bridgeSecretValue) {
     /** @type {Record<string, string | string[]>} */
     const headers = {}
     for (const [key, value] of Object.entries(req.headers)) {
       if (value === undefined) continue
-      if (key === 'host' || key === 'cookie' || key === 'connection' || key === 'proxy-connection' || key === 'expect' || key === GATEWAY_MARKER) continue
+      if (key === 'host' || key === 'cookie' || key === 'connection' || key === 'proxy-connection' || key === 'expect' || key === GATEWAY_MARKER || key === BRIDGE_HEADER) continue
       headers[key] = value
     }
     headers.host = target.host
@@ -1071,6 +1141,7 @@ export function apply(ctx) {
     }
     headers.cookie = mergeCookies(req.headers.cookie, hostCookie)
     if (lanClient) headers[GATEWAY_MARKER] = '1'
+    if (bridgeSecretValue !== null) headers[BRIDGE_HEADER] = bridgeSecretValue
     const remote = req.socket.remoteAddress
     if (typeof remote === 'string' && remote.length > 0) headers['x-forwarded-for'] = remote
     headers['x-forwarded-proto'] = 'http'
@@ -1124,23 +1195,32 @@ export function apply(ctx) {
       writeJson(res, 503, { ok: false, error: { code: 'lan-upstream-absent', message: 'the DSH web server is not listening yet' } })
       return
     }
-    let cookie
+    /** @type {string | null} */
+    let bridge = null
     try {
-      cookie = (await ensureAuthCookie(retried)).cookie
+      if (ensureBridge()) bridge = bridgeSecret
     } catch (error) {
-      writeHtml(res, 503, renderNoticePage(req, {
-        title: '网关尚未就绪',
-        titleEn: 'Gateway not ready',
-        message: '无法从 DSH 获取会话凭证，请稍后刷新页面重试。',
-        messageEn: 'The gateway could not obtain a DSH session. Reload to retry.',
-        tone: 'error',
-      }))
-      ctx.logger?.warn?.(`dsh-lan-access: DSH session acquisition failed: ${messageOf(error)}`)
-      return
+      ctx.logger?.warn?.(`dsh-lan-access: loopback bridge registration failed: ${messageOf(error)}`)
+    }
+    let cookie = ''
+    if (bridge === null) {
+      try {
+        cookie = (await ensureAuthCookie(retried)).cookie
+      } catch (error) {
+        writeHtml(res, 503, renderNoticePage(req, {
+          title: '网关尚未就绪',
+          titleEn: 'Gateway not ready',
+          message: '无法从 DSH 获取会话凭证，请稍后刷新页面重试。',
+          messageEn: 'The gateway could not obtain a DSH session. Reload to retry.',
+          tone: 'error',
+        }))
+        ctx.logger?.warn?.(`dsh-lan-access: DSH session acquisition failed: ${messageOf(error)}`)
+        return
+      }
     }
     const target = new URL(origin)
     const clientOrigin = `http://${req.headers.host ?? 'localhost'}`
-    const headers = forwardHeaders(req, target, cookie, clientOrigin, lanClient)
+    const headers = forwardHeaders(req, target, cookie, clientOrigin, lanClient, bridge)
     /** @type {import('node:http').ClientRequest} */
     let upstream
     try {
@@ -1152,7 +1232,7 @@ export function apply(ctx) {
         agent: false,
       }, upstreamRes => {
         const status = upstreamRes.statusCode ?? 502
-        if (status === 401 && !retried && (req.method === 'GET' || req.method === 'HEAD')) {
+        if (status === 401 && bridge === null && !retried && (req.method === 'GET' || req.method === 'HEAD')) {
           upstreamRes.resume()
           void proxyHttp(req, res, lanClient, true)
           return
@@ -1209,14 +1289,23 @@ export function apply(ctx) {
       rejectUpgrade(socket, 503, 'Service Unavailable')
       return
     }
-    /** @type {{cookie: string, at: number}} */
-    let cookieRecord
+    /** @type {string | null} */
+    let bridge = null
     try {
-      cookieRecord = await ensureAuthCookie()
+      if (ensureBridge()) bridge = bridgeSecret
     } catch (error) {
-      ctx.logger?.warn?.(`dsh-lan-access: upgrade session acquisition failed: ${messageOf(error)}`)
-      rejectUpgrade(socket, 503, 'Service Unavailable')
-      return
+      ctx.logger?.warn?.(`dsh-lan-access: loopback bridge registration failed: ${messageOf(error)}`)
+    }
+    /** @type {{cookie: string, at: number} | null} */
+    let cookieRecord = null
+    if (bridge === null) {
+      try {
+        cookieRecord = await ensureAuthCookie()
+      } catch (error) {
+        ctx.logger?.warn?.(`dsh-lan-access: upgrade session acquisition failed: ${messageOf(error)}`)
+        rejectUpgrade(socket, 503, 'Service Unavailable')
+        return
+      }
     }
     const target = new URL(origin)
     const clientOrigin = `http://${req.headers.host ?? 'localhost'}`
@@ -1227,7 +1316,7 @@ export function apply(ctx) {
       const value = req.rawHeaders[index + 1]
       if (value === undefined) continue
       const lower = key.toLowerCase()
-      if (lower === 'host' || lower === 'cookie' || lower === GATEWAY_MARKER) continue
+      if (lower === 'host' || lower === 'cookie' || lower === GATEWAY_MARKER || lower === BRIDGE_HEADER) continue
       if (lower === 'origin') {
         headers.push([key, target.origin])
         continue
@@ -1239,8 +1328,9 @@ export function apply(ctx) {
       headers.push([key, value])
     }
     headers.push(['Host', target.host])
-    headers.push(['Cookie', mergeCookies(req.headers.cookie, cookieRecord.cookie)])
+    headers.push(['Cookie', mergeCookies(req.headers.cookie, cookieRecord === null ? '' : cookieRecord.cookie)])
     if (lanClient) headers.push([GATEWAY_MARKER, '1'])
+    if (bridge !== null) headers.push([BRIDGE_HEADER, bridge])
     const secure = target.protocol === 'https:'
     const upstream = (secure ? tlsConnect : netConnect)({
       host: target.hostname,
@@ -1610,10 +1700,12 @@ export function apply(ctx) {
    * @param {import('node:http').ServerResponse} res response.
    */
   async function handleApi(req, res) {
-    const rejection = ctx.connection.requestRejection({ headers: req.headers })
-    if (rejection !== undefined) {
-      writeJson(res, rejection, { ok: false, error: { code: 'unauthorized', message: 'the harness browser session is not authenticated' } })
-      return
+    if (typeof ctx.connection?.requestRejection === 'function') {
+      const rejection = ctx.connection.requestRejection({ headers: req.headers })
+      if (rejection !== undefined) {
+        writeJson(res, rejection, { ok: false, error: { code: 'unauthorized', message: 'the harness browser session is not authenticated' } })
+        return
+      }
     }
     const readOnly = typeof req.headers[GATEWAY_MARKER] === 'string'
     const zh = prefersChinese(req)
@@ -1675,6 +1767,11 @@ export function apply(ctx) {
   ensureChatToken()
 
   ctx.effect(() => {
+    try {
+      ensureBridge()
+    } catch (error) {
+      ctx.logger?.warn?.(`dsh-lan-access: loopback bridge registration failed: ${messageOf(error)}`)
+    }
     const disposeRoute = ctx.webServer.register({ kind: 'prefix', path: API_PREFIX, handler: handleApi })
     void applyRuntime().then(failure => {
       if (failure !== null) {
@@ -1688,10 +1785,12 @@ export function apply(ctx) {
       disposeRoute()
       void stopGateway()
       void chat.stop()
+      disposeBridge()
     }
   }, 'dsh-lan-access: gateway')
 
   ctx.on('dispose', () => {
+    disposeBridge()
     void stopGateway()
     void chat.stop()
   })

@@ -25,6 +25,8 @@ dsh plugin add https://github.com/CY-W-2000/dsh-lan-access
 
 安装后在 DSH 中重新挂载/重启该插件（视版本而定），打开 **设置 → 局域网访问** 即可。
 
+**兼容性**：DSH 0.3 起连接认证改为可插拔的 Connection Provider，本插件注册一个仅回环使用的桥接认证提供者（随机密钥只在网关转发时附带）；旧版 DSH（0.2.x）自动回退到 launch-token Cookie 交换。
+
 ### 网络端口与局域网分享
 
 - 打开「网络端口」后监听 `127.0.0.1:<端口>`，无密码。
@@ -92,6 +94,8 @@ dsh plugin add https://github.com/CY-W-2000/dsh-lan-access
 ```
 
 Remount/restart the plugin if your DSH build asks, then open **Settings → LAN access**.
+
+**Compatibility**: DSH 0.3 replaced the old launch-token cookie exchange with pluggable Connection authentication providers. This plugin registers a loopback-only bridge authentication provider for 0.3+, and falls back to the launch-token cookie exchange on older 0.2.x builds.
 
 ### Network port & LAN share
 

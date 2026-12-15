@@ -1,6 +1,6 @@
 {
   "name": "dsh-lan-access",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": false,
   "description": "Expose the DeepSeek Harness Web GUI on localhost or the LAN (password or explicit passwordless mode, expiry presets), and serve a separate chat-only port for other agents with selectable workspace and its own expiry.",
   "type": "module",
